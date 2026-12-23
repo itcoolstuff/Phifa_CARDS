@@ -323,6 +323,8 @@ export async function seedStarterDesignsIfEmpty(
       window.localStorage.setItem(`phifa_roses_seeded_${uid}`, '1');
       window.localStorage.setItem(`phifa_birthday_v2_seeded_${uid}`, '1');
       window.localStorage.setItem(`phifa_xmas_v1_seeded_${uid}`, '1');
+      window.localStorage.setItem(`phifa_xmas_managers_v1_seeded_${uid}`, '1');
+      window.localStorage.setItem(`phifa_xmas_frost_v1_seeded_${uid}`, '1');
     }
     return true;
   }
@@ -330,6 +332,8 @@ export async function seedStarterDesignsIfEmpty(
   const roseSeedKey = `phifa_roses_seeded_${uid}`;
   const birthdaySeedKey = `phifa_birthday_v2_seeded_${uid}`;
   const xmasSeedKey = `phifa_xmas_v1_seeded_${uid}`;
+  const xmasManagersSeedKey = `phifa_xmas_managers_v1_seeded_${uid}`;
+  const xmasFrostSeedKey = `phifa_xmas_frost_v1_seeded_${uid}`;
   const alreadySeededRoses =
     typeof window !== 'undefined' &&
     window.localStorage.getItem(roseSeedKey) === '1';
@@ -339,6 +343,12 @@ export async function seedStarterDesignsIfEmpty(
   const alreadySeededXmas =
     typeof window !== 'undefined' &&
     window.localStorage.getItem(xmasSeedKey) === '1';
+  const alreadySeededXmasManagers =
+    typeof window !== 'undefined' &&
+    window.localStorage.getItem(xmasManagersSeedKey) === '1';
+  const alreadySeededXmasFrost =
+    typeof window !== 'undefined' &&
+    window.localStorage.getItem(xmasFrostSeedKey) === '1';
 
   let addedAny = false;
   const slugsToEnsure: string[] = [];
@@ -357,6 +367,35 @@ export async function seedStarterDesignsIfEmpty(
       'xmas-pine-gold',
       'xmas-holly-arch',
       'xmas-winter-tree'
+    );
+  }
+  if (!alreadySeededXmasManagers) {
+    slugsToEnsure.push(
+      'xmas-w01-poinsettia',
+      'xmas-w02-hellebore',
+      'xmas-w03-plum-berry',
+      'xmas-w04-magnolia',
+      'xmas-w05-camellia',
+      'xmas-w06-rosegold',
+      'xmas-w07-mistletoe',
+      'xmas-m01-navy-spruce',
+      'xmas-m02-stag-gold',
+      'xmas-m03-slate-cypress',
+      'xmas-m04-emerald-cedar',
+      'xmas-m05-nordic-pines',
+      'xmas-m06-sapphire-star',
+      'xmas-m07-charcoal-pine',
+      'xmas-m08-amber-lantern'
+    );
+  }
+  if (!alreadySeededXmasFrost) {
+    slugsToEnsure.push(
+      'xmas-f01-blue-gifts',
+      'xmas-f02-red-gifts',
+      'xmas-f03-snowy-gift-arch',
+      'xmas-f04-midnight-frost',
+      'xmas-f05-frosted-holly',
+      'xmas-f06-blue-white-gifts'
     );
   }
 
@@ -388,6 +427,8 @@ export async function seedStarterDesignsIfEmpty(
       window.localStorage.setItem(roseSeedKey, '1');
       window.localStorage.setItem(birthdaySeedKey, '1');
       window.localStorage.setItem(xmasSeedKey, '1');
+      window.localStorage.setItem(xmasManagersSeedKey, '1');
+      window.localStorage.setItem(xmasFrostSeedKey, '1');
     }
     return addedAny;
   }

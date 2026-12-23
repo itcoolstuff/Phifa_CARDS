@@ -88,7 +88,27 @@ import { computeInsideSpreadPlan } from './utils/insideLayout';
 import { generateProposalPdf } from './utils/pdfGenerator';
 
 type InspectorTab = 'style' | 'cover' | 'inside' | 'elements';
-type CollectionFilter = 'all' | CardCollection;
+type CollectionFilter = 'all' | CardCollection | 'xmas-women' | 'xmas-men';
+
+function matchesCollectionFilter(
+  d: CardProposal,
+  filter: CollectionFilter
+): boolean {
+  if (filter === 'all') return true;
+  if (filter === 'xmas-women') return /^xmas-w\d/.test(d.slug);
+  if (filter === 'xmas-men') return /^xmas-m\d/.test(d.slug);
+  if (d.collection) return d.collection === filter;
+  if (filter === 'christmas') return d.slug.startsWith('xmas');
+  if (filter === 'floral') {
+    return (
+      d.slug.includes('magnolia') ||
+      d.slug.includes('peony') ||
+      d.slug.includes('sapphire') ||
+      d.slug.includes('rose')
+    );
+  }
+  return !d.slug.startsWith('xmas');
+}
 
 const INSIDE_MODE_OPTIONS: { id: InsideSideMode; label: string }[] = [
   { id: 'blank', label: 'Blank' },
@@ -290,24 +310,10 @@ export default function App() {
   const spreadPlan = computeInsideSpreadPlan(activeCustom);
   const side1Label = isTopFold ? 'Top Inside Page' : 'Left Inside Page';
   const side2Label = isTopFold ? 'Bottom Inside Page' : 'Right Inside Page';
-  const filteredDesigns = useMemo(() => {
-    if (collectionFilter === 'all') return designs;
-    return designs.filter((d) => {
-      if (d.collection) return d.collection === collectionFilter;
-      if (collectionFilter === 'christmas') {
-        return d.slug.startsWith('xmas');
-      }
-      if (collectionFilter === 'floral') {
-        return (
-          d.slug.includes('magnolia') ||
-          d.slug.includes('peony') ||
-          d.slug.includes('sapphire') ||
-          d.slug.includes('rose')
-        );
-      }
-      return !d.slug.startsWith('xmas');
-    });
-  }, [designs, collectionFilter]);
+  const filteredDesigns = useMemo(
+    () => designs.filter((d) => matchesCollectionFilter(d, collectionFilter)),
+    [designs, collectionFilter]
+  );
 
   const anyWriteActive =
     activeCustom.insideSide1Mode === 'write' ||
@@ -1603,12 +1609,14 @@ export default function App() {
           {/* Collection Filter + Scrollable Design Switcher Strip */}
           <div className="mt-6 space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-1 p-1 bg-[#EFECE5] rounded-lg border border-[#E2DDD2]">
+              <div className="flex flex-wrap items-center gap-1 p-1 bg-[#EFECE5] rounded-lg border border-[#E2DDD2]">
                 {(
                   [
                     { id: 'all', label: `All (${designs.length})` },
                     { id: 'birthday', label: 'Birthday' },
                     { id: 'christmas', label: 'Christmas' },
+                    { id: 'xmas-women', label: 'Women (7)' },
+                    { id: 'xmas-men', label: 'Men (8)' },
                     { id: 'floral', label: 'Floral & Roses' },
                   ] as { id: CollectionFilter; label: string }[]
                 ).map((cat) => (
@@ -1616,33 +1624,18 @@ export default function App() {
                     key={cat.id}
                     type="button"
                     onClick={() => {
-                    setCollectionFilter(cat.id);
-                    const nextList =
-                      cat.id === 'all'
-                        ? designs
-                        : designs.filter((d) => {
-                            if (d.collection) return d.collection === cat.id;
-                            if (cat.id === 'christmas') {
-                              return d.slug.startsWith('xmas');
-                            }
-                            if (cat.id === 'floral') {
-                              return (
-                                d.slug.includes('magnolia') ||
-                                d.slug.includes('peony') ||
-                                d.slug.includes('sapphire') ||
-                                d.slug.includes('rose')
-                              );
-                            }
-                            return !d.slug.startsWith('xmas');
-                          });
-                    if (
-                      nextList.length > 0 &&
-                      !nextList.some((d) => d.id === selectedId)
-                    ) {
-                      setSelectedId(nextList[0].id);
-                      selectElementIds([]);
-                    }
-                  }}
+                      setCollectionFilter(cat.id);
+                      const nextList = designs.filter((d) =>
+                        matchesCollectionFilter(d, cat.id)
+                      );
+                      if (
+                        nextList.length > 0 &&
+                        !nextList.some((d) => d.id === selectedId)
+                      ) {
+                        setSelectedId(nextList[0].id);
+                        selectElementIds([]);
+                      }
+                    }}
                     className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap cursor-pointer ${
                       collectionFilter === cat.id
                         ? 'bg-white text-zinc-900 shadow-xs'
