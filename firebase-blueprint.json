@@ -1,0 +1,231 @@
+{
+  "entities": {
+    "CardDesign": {
+      "title": "CardDesign",
+      "description": "A saved Phifa printable 8.5 x 11 birthday card design including visual artwork, custom color palette, layout, and inside messaging configuration.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the user who owns this card design.",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "slug": {
+          "type": "string",
+          "description": "URL-safe identifier slug for the design.",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "sourceType": {
+          "type": "string",
+          "enum": ["starter", "ai-generated", "custom-variation"],
+          "description": "Origin of the design."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "shortLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "tagline": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "rationale": {
+          "type": "string",
+          "maxLength": 360
+        },
+        "paperSpec": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "coverImage": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200000,
+          "description": "Static asset path or sanitized SVG data URI for the cover illustration."
+        },
+        "wideCoverStyle": {
+          "type": "string",
+          "enum": ["left-split", "bottom-arch"]
+        },
+        "borderStyle": {
+          "type": "string",
+          "enum": ["single", "double", "none"]
+        },
+        "artworkScale": {
+          "type": "number",
+          "description": "Zoom multiplier applied to the cover artwork (1.0 to 1.45)."
+        },
+        "inkColor": {
+          "type": "string",
+          "pattern": "^#[0-9A-Fa-f]{6}$"
+        },
+        "mutedInkColor": {
+          "type": "string",
+          "pattern": "^#[0-9A-Fa-f]{6}$"
+        },
+        "accentColor": {
+          "type": "string",
+          "pattern": "^#[0-9A-Fa-f]{6}$"
+        },
+        "hairlineColor": {
+          "type": "string",
+          "pattern": "^#[0-9A-Fa-f]{6}$"
+        },
+        "subtleFillColor": {
+          "type": "string",
+          "pattern": "^#[0-9A-Fa-f]{6}$"
+        },
+        "bossName": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "coverKicker": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "coverHeadline": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "coverSubtitle": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "backStyle": {
+          "type": "string",
+          "enum": ["phifa-crest", "signature", "none"]
+        },
+        "backSignatureText": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "backSignatureFont": {
+          "type": "string",
+          "enum": ["caveat", "dancing", "great-vibes"]
+        },
+        "insideSide1Mode": {
+          "type": "string",
+          "enum": ["blank", "ruled", "team-grid", "write"]
+        },
+        "insideSide1Greeting": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "insideSide1Message": {
+          "type": "string",
+          "maxLength": 3000
+        },
+        "insideSide1Signoff": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "insideSide2Mode": {
+          "type": "string",
+          "enum": ["blank", "ruled", "team-grid", "write"]
+        },
+        "insideSide2Greeting": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "insideSide2Message": {
+          "type": "string",
+          "maxLength": 3000
+        },
+        "insideSide2Signoff": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "insideFont": {
+          "type": "string",
+          "enum": ["caveat", "dancing", "great-vibes"]
+        },
+        "printSides": {
+          "type": "string",
+          "enum": ["single-sided", "double-sided"]
+        },
+        "duplexFlip": {
+          "type": "string",
+          "enum": ["short-edge", "long-edge"]
+        },
+        "foldLayout": {
+          "type": "string",
+          "enum": ["top-fold", "book-fold"]
+        },
+        "showFoldGuides": {
+          "type": "boolean"
+        },
+        "promptUsed": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "slug",
+        "sourceType",
+        "name",
+        "shortLabel",
+        "tagline",
+        "rationale",
+        "paperSpec",
+        "coverImage",
+        "wideCoverStyle",
+        "borderStyle",
+        "artworkScale",
+        "inkColor",
+        "mutedInkColor",
+        "accentColor",
+        "hairlineColor",
+        "subtleFillColor",
+        "bossName",
+        "coverKicker",
+        "coverHeadline",
+        "coverSubtitle",
+        "backStyle",
+        "backSignatureText",
+        "backSignatureFont",
+        "insideSide1Mode",
+        "insideSide1Greeting",
+        "insideSide1Message",
+        "insideSide1Signoff",
+        "insideSide2Mode",
+        "insideSide2Greeting",
+        "insideSide2Message",
+        "insideSide2Signoff",
+        "insideFont",
+        "printSides",
+        "duplexFlip",
+        "foldLayout",
+        "showFoldGuides",
+        "promptUsed",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/cardDesigns/{designId}": {
+      "schema": {
+        "$ref": "#/entities/CardDesign"
+      },
+      "description": "Private library of saved and AI-generated birthday card designs owned by each signed-in user."
+    }
+  }
+}

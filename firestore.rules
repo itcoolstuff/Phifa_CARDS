@@ -1,0 +1,147 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isEmailVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(ownerId) {
+      return isSignedIn() && request.auth.uid == ownerId;
+    }
+
+    function isValidHex(c) {
+      return c is string && c.size() == 7 && c.matches('^#[0-9A-Fa-f]{6}$');
+    }
+
+    function isValidCoverImage(src) {
+      return src is string
+        && src.size() >= 1
+        && src.size() <= 200000
+        && (
+          src.matches('^/src/assets/images/[a-zA-Z0-9_\\-]+\\.(jpg|jpeg|png|webp)$')
+          || src.matches('^data:image/svg\\+xml;charset=utf-8,.+$')
+        );
+    }
+
+    function isValidCardDesign(data) {
+      return data.keys().hasAll([
+          'ownerId', 'slug', 'sourceType', 'name', 'shortLabel', 'tagline',
+          'rationale', 'paperSpec', 'coverImage', 'wideCoverStyle', 'borderStyle',
+          'artworkScale', 'inkColor', 'mutedInkColor', 'accentColor',
+          'hairlineColor', 'subtleFillColor', 'bossName', 'coverKicker',
+          'coverHeadline', 'coverSubtitle', 'backStyle', 'backSignatureText',
+          'backSignatureFont', 'insideSide1Mode',
+          'insideSide1Greeting', 'insideSide1Message', 'insideSide1Signoff',
+          'insideSide2Mode', 'insideSide2Greeting', 'insideSide2Message',
+          'insideSide2Signoff', 'insideFont', 'printSides', 'duplexFlip',
+          'foldLayout', 'showFoldGuides', 'promptUsed', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'slug', 'sourceType', 'name', 'shortLabel', 'tagline',
+          'rationale', 'paperSpec', 'coverImage', 'wideCoverStyle', 'borderStyle',
+          'artworkScale', 'inkColor', 'mutedInkColor', 'accentColor',
+          'hairlineColor', 'subtleFillColor', 'bossName', 'coverKicker',
+          'coverHeadline', 'coverSubtitle', 'backStyle', 'backSignatureText',
+          'backSignatureFont', 'insideSide1Mode',
+          'insideSide1Greeting', 'insideSide1Message', 'insideSide1Signoff',
+          'insideSide2Mode', 'insideSide2Greeting', 'insideSide2Message',
+          'insideSide2Signoff', 'insideFont', 'printSides', 'duplexFlip',
+          'foldLayout', 'showFoldGuides', 'promptUsed', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 && data.ownerId == request.auth.uid
+        && data.slug is string && data.slug.size() >= 1 && data.slug.size() <= 80 && data.slug.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.sourceType in ['starter', 'ai-generated', 'custom-variation']
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && data.shortLabel is string && data.shortLabel.size() >= 1 && data.shortLabel.size() <= 40
+        && data.tagline is string && data.tagline.size() <= 100
+        && data.rationale is string && data.rationale.size() <= 360
+        && data.paperSpec is string && data.paperSpec.size() >= 1 && data.paperSpec.size() <= 80
+        && isValidCoverImage(data.coverImage)
+        && data.wideCoverStyle in ['left-split', 'bottom-arch']
+        && data.borderStyle in ['single', 'double', 'none']
+        && data.artworkScale is number && data.artworkScale >= 1.0 && data.artworkScale <= 1.45
+        && isValidHex(data.inkColor)
+        && isValidHex(data.mutedInkColor)
+        && isValidHex(data.accentColor)
+        && isValidHex(data.hairlineColor)
+        && isValidHex(data.subtleFillColor)
+        && data.bossName is string && data.bossName.size() <= 60
+        && data.coverKicker is string && data.coverKicker.size() <= 60
+        && data.coverHeadline is string && data.coverHeadline.size() <= 60
+        && data.coverSubtitle is string && data.coverSubtitle.size() <= 120
+        && data.backStyle in ['phifa-crest', 'signature', 'none']
+        && data.backSignatureText is string && data.backSignatureText.size() <= 80
+        && data.backSignatureFont in ['caveat', 'dancing', 'great-vibes']
+        && data.insideSide1Mode in ['blank', 'ruled', 'team-grid', 'write']
+        && data.insideSide1Greeting is string && data.insideSide1Greeting.size() <= 100
+        && data.insideSide1Message is string && data.insideSide1Message.size() <= 3000
+        && data.insideSide1Signoff is string && data.insideSide1Signoff.size() <= 120
+        && data.insideSide2Mode in ['blank', 'ruled', 'team-grid', 'write']
+        && data.insideSide2Greeting is string && data.insideSide2Greeting.size() <= 100
+        && data.insideSide2Message is string && data.insideSide2Message.size() <= 3000
+        && data.insideSide2Signoff is string && data.insideSide2Signoff.size() <= 120
+        && data.insideFont in ['caveat', 'dancing', 'great-vibes']
+        && data.printSides in ['single-sided', 'double-sided']
+        && data.duplexFlip in ['short-edge', 'long-edge']
+        && data.foldLayout in ['top-fold', 'book-fold']
+        && data.showFoldGuides is bool
+        && data.promptUsed is string && data.promptUsed.size() <= 400
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /cardDesigns/{designId} {
+      allow get: if isSignedIn() && isValidId(designId) && isOwner(existing().ownerId);
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isSignedIn()
+        && isEmailVerified()
+        && isValidId(designId)
+        && isValidCardDesign(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isSignedIn()
+        && isEmailVerified()
+        && isValidId(designId)
+        && isValidCardDesign(incoming())
+        && isOwner(existing().ownerId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'shortLabel', 'tagline', 'rationale', 'paperSpec',
+            'coverImage', 'wideCoverStyle', 'borderStyle', 'artworkScale',
+            'inkColor', 'mutedInkColor', 'accentColor', 'hairlineColor',
+            'subtleFillColor', 'bossName', 'coverKicker', 'coverHeadline',
+            'coverSubtitle', 'insideSide1Mode', 'insideSide1Greeting',
+            'insideSide1Message', 'insideSide1Signoff', 'insideSide2Mode',
+            'insideSide2Greeting', 'insideSide2Message', 'insideSide2Signoff',
+            'insideFont', 'printSides', 'duplexFlip', 'foldLayout',
+            'showFoldGuides', 'updatedAt'
+          ])
+        );
+      allow delete: if isSignedIn() && isEmailVerified() && isValidId(designId) && isOwner(existing().ownerId);
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "Phifa Card Atelier",
+  "description": "Create printable 8.5 x 11 inch Happy Birthday cards with balloons, floral cake, and festive stationery artwork, dual-side handwritten insides, custom back signatures, and 300 DPI PDF export.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
