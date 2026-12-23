@@ -163,6 +163,10 @@
         "showFoldGuides": {
           "type": "boolean"
         },
+        "elements": {
+          "type": "array",
+          "description": "Optional list (max 40) of editable overlay elements (text, logo assetId references, decorations) with position, size, rotation, opacity, and zIndex."
+        },
         "promptUsed": {
           "type": "string",
           "maxLength": 400

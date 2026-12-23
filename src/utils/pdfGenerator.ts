@@ -6,6 +6,13 @@ import {
   type CardProposal,
 } from '../data/cardProposals';
 import {
+  getElementFontSpec,
+  type CardElement,
+  type PanelKey,
+} from '../data/cardElements';
+import { renderDecorationDataUrl } from '../data/christmasDecorations';
+import { resolveAssetById } from '../services/assetStore';
+import {
   computeInsideSpreadPlan,
   getCanvasHandwritingFont,
   getInsideFontSpec,
@@ -28,6 +35,142 @@ function loadImage(src: string): Promise<HTMLImageElement> {
     img.onerror = (err) => reject(err);
     img.src = src;
   });
+}
+
+function loadRawDataImage(dataUrl: string): Promise<HTMLImageElement | null> {
+  return new Promise((resolve) => {
+    if (!dataUrl || !dataUrl.startsWith('data:image/')) {
+      resolve(null);
+      return;
+    }
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => resolve(null);
+    img.src = dataUrl;
+  });
+}
+
+type ElementImageMap = Map<string, HTMLImageElement>;
+
+async function preloadElementImages(
+  elements: CardElement[]
+): Promise<ElementImageMap> {
+  const map: ElementImageMap = new Map();
+  await Promise.all(
+    elements.map(async (el) => {
+      if (el.kind === 'logo' && el.assetId) {
+        const asset = await resolveAssetById(el.assetId);
+        if (asset?.dataUrl) {
+          const img = await loadRawDataImage(asset.dataUrl);
+          if (img) map.set(el.id, img);
+        }
+      } else if (el.kind === 'decoration' && el.decorationId) {
+        const dataUrl = renderDecorationDataUrl(
+          el.decorationId,
+          el.color,
+          el.secondaryColor
+        );
+        if (dataUrl) {
+          const img = await loadRawDataImage(dataUrl);
+          if (img) map.set(el.id, img);
+        }
+      }
+    })
+  );
+  return map;
+}
+
+function wrapElementTextLines(
+  ctx: CanvasRenderingContext2D,
+  rawText: string,
+  maxWidth: number
+): string[] {
+  const paragraphs = rawText.split('\n');
+  const lines: string[] = [];
+  for (const para of paragraphs) {
+    const words = para.split(/\s+/).filter(Boolean);
+    if (words.length === 0) {
+      lines.push('');
+      continue;
+    }
+    let current = '';
+    for (const word of words) {
+      const candidate = current ? `${current} ${word}` : word;
+      if (ctx.measureText(candidate).width <= maxWidth || !current) {
+        current = candidate;
+      } else {
+        lines.push(current);
+        current = word;
+      }
+    }
+    if (current) lines.push(current);
+  }
+  return lines;
+}
+
+function drawPanelElements(
+  ctx: CanvasRenderingContext2D,
+  elements: CardElement[],
+  panel: PanelKey,
+  panelW: number,
+  panelH: number,
+  images: ElementImageMap
+) {
+  const items = elements
+    .filter((el) => el.panel === panel)
+    .slice()
+    .sort((a, b) => a.zIndex - b.zIndex);
+  if (items.length === 0) return;
+
+  for (const el of items) {
+    const cx = (el.x / 100) * panelW;
+    const cy = (el.y / 100) * panelH;
+    const drawW = (el.width / 100) * panelW;
+
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate((el.rotation * Math.PI) / 180);
+    ctx.globalAlpha = Math.max(0.05, Math.min(1, el.opacity));
+
+    if (el.kind === 'text') {
+      const fontSpec = getElementFontSpec(el.font);
+      const fontSizePx = el.fontSize ?? 78;
+      const weight = el.fontWeight ?? fontSpec.defaultWeight;
+      ctx.font = `${weight} ${fontSizePx}px ${fontSpec.canvasFamily}`;
+      ctx.fillStyle = el.color ?? '#1C1917';
+      ctx.textBaseline = 'top';
+      const align = el.align ?? 'center';
+      ctx.textAlign = align;
+
+      const lines = wrapElementTextLines(ctx, el.text || 'Your Text', drawW);
+      const lineH = fontSizePx * 1.24;
+      const totalH = lines.length * lineH;
+      let y = -totalH / 2;
+      const anchorX =
+        align === 'left' ? -drawW / 2 : align === 'right' ? drawW / 2 : 0;
+
+      for (const line of lines) {
+        ctx.fillText(line, anchorX, y);
+        y += lineH;
+      }
+    } else {
+      const img = images.get(el.id);
+      if (img) {
+        const naturalRatio =
+          img.naturalWidth > 0 && img.naturalHeight > 0
+            ? img.naturalWidth / img.naturalHeight
+            : 1;
+        const ratio = Math.max(
+          0.15,
+          Math.min(8, el.aspectRatio ?? naturalRatio)
+        );
+        const drawH = drawW / ratio;
+        ctx.drawImage(img, -drawW / 2, -drawH / 2, drawW, drawH);
+      }
+    }
+
+    ctx.restore();
+  }
 }
 
 function strokePanelFrame(
@@ -158,7 +301,8 @@ function renderFrontPanelCanvas(
   coverImg: HTMLImageElement,
   widthIn: number,
   heightIn: number,
-  rotate180 = false
+  rotate180 = false,
+  elementImages: ElementImageMap = new Map()
 ): HTMLCanvasElement {
   const w = Math.round(widthIn * DPI);
   const h = Math.round(heightIn * DPI);
@@ -507,6 +651,15 @@ function renderFrontPanelCanvas(
     innerH
   );
 
+  drawPanelElements(
+    ctx,
+    custom.elements ?? [],
+    'front',
+    w,
+    h,
+    elementImages
+  );
+
   ctx.restore();
   return canvas;
 }
@@ -516,7 +669,8 @@ function renderBackPanelCanvas(
   custom: CardCustomization,
   widthIn: number,
   heightIn: number,
-  rotate180 = false
+  rotate180 = false,
+  elementImages: ElementImageMap = new Map()
 ): HTMLCanvasElement {
   const w = Math.round(widthIn * DPI);
   const h = Math.round(heightIn * DPI);
@@ -603,6 +757,15 @@ function renderBackPanelCanvas(
     ctx.restore();
   }
 
+  drawPanelElements(
+    ctx,
+    custom.elements ?? [],
+    'back',
+    w,
+    h,
+    elementImages
+  );
+
   ctx.restore();
   return canvas;
 }
@@ -649,9 +812,11 @@ function renderInsidePlanCanvas(
   proposal: CardProposal,
   custom: CardCustomization,
   plan: InsidePagePlan,
+  panel: PanelKey,
   widthIn: number,
   heightIn: number,
-  rotate180 = false
+  rotate180 = false,
+  elementImages: ElementImageMap = new Map()
 ): HTMLCanvasElement {
   const w = Math.round(widthIn * DPI);
   const h = Math.round(heightIn * DPI);
@@ -738,6 +903,15 @@ function renderInsidePlanCanvas(
     );
   }
 
+  drawPanelElements(
+    ctx,
+    custom.elements ?? [],
+    panel,
+    w,
+    h,
+    elementImages
+  );
+
   ctx.restore();
   return canvas;
 }
@@ -754,10 +928,15 @@ export async function generateProposalPdf(
       document.fonts.load('500 48px "Dancing Script"'),
       document.fonts.load('600 48px "Playfair Display"'),
       document.fonts.load('400 36px "Lora"'),
+      document.fonts.load('600 36px "Plus Jakarta Sans"'),
     ]);
   }
 
-  const coverImg = await loadImage(proposal.coverImage);
+  const [coverImg, elementImages] = await Promise.all([
+    loadImage(proposal.coverImage),
+    preloadElementImages(custom.elements ?? []),
+  ]);
+
   // Flipping around a horizontal edge (Short Edge on 8.5x11 Portrait, Long Edge on 11x8.5 Landscape)
   // inverts the paper top-over-bottom and requires Page 2 to be rotated 180° in the PDF.
   const rotateInside =
@@ -766,6 +945,8 @@ export async function generateProposalPdf(
       ? custom.duplexFlip === 'short-edge'
       : custom.duplexFlip === 'long-edge');
   const spreadPlan = computeInsideSpreadPlan(custom);
+  const filePrefix =
+    proposal.collection === 'christmas' ? 'phifa-christmas' : 'phifa-card';
 
   if (custom.foldLayout === 'top-fold') {
     const doc = new jsPDF({
@@ -782,7 +963,8 @@ export async function generateProposalPdf(
       custom,
       panelW,
       panelH,
-      true
+      true,
+      elementImages
     );
     const frontCanvas = renderFrontPanelCanvas(
       proposal,
@@ -790,7 +972,8 @@ export async function generateProposalPdf(
       coverImg,
       panelW,
       panelH,
-      false
+      false,
+      elementImages
     );
 
     doc.addImage(backCanvas.toDataURL('image/jpeg', 0.93), 'JPEG', 0, 0, panelW, panelH);
@@ -817,17 +1000,21 @@ export async function generateProposalPdf(
         proposal,
         custom,
         spreadPlan.side1,
+        'insideTopOrLeft',
         panelW,
         panelH,
-        rotateInside
+        rotateInside,
+        elementImages
       );
       const insideSide2Canvas = renderInsidePlanCanvas(
         proposal,
         custom,
         spreadPlan.side2,
+        'insideMain',
         panelW,
         panelH,
-        rotateInside
+        rotateInside,
+        elementImages
       );
 
       if (rotateInside) {
@@ -875,7 +1062,7 @@ export async function generateProposalPdf(
       }
     }
 
-    doc.save(`phifa-birthday-${proposal.indexLabel}-${proposal.id}-8.5x11.pdf`);
+    doc.save(`${filePrefix}-${proposal.indexLabel}-${proposal.id}-8.5x11.pdf`);
   } else {
     const doc = new jsPDF({
       orientation: 'landscape',
@@ -891,7 +1078,8 @@ export async function generateProposalPdf(
       custom,
       panelW,
       panelH,
-      false
+      false,
+      elementImages
     );
     const frontCanvas = renderFrontPanelCanvas(
       proposal,
@@ -899,7 +1087,8 @@ export async function generateProposalPdf(
       coverImg,
       panelW,
       panelH,
-      false
+      false,
+      elementImages
     );
 
     doc.addImage(backCanvas.toDataURL('image/jpeg', 0.93), 'JPEG', 0, 0, panelW, panelH);
@@ -926,17 +1115,21 @@ export async function generateProposalPdf(
         proposal,
         custom,
         spreadPlan.side1,
+        'insideTopOrLeft',
         panelW,
         panelH,
-        rotateInside
+        rotateInside,
+        elementImages
       );
       const insideSide2Canvas = renderInsidePlanCanvas(
         proposal,
         custom,
         spreadPlan.side2,
+        'insideMain',
         panelW,
         panelH,
-        rotateInside
+        rotateInside,
+        elementImages
       );
 
       if (rotateInside) {
@@ -984,6 +1177,6 @@ export async function generateProposalPdf(
       }
     }
 
-    doc.save(`phifa-birthday-${proposal.indexLabel}-${proposal.id}-11x8.5.pdf`);
+    doc.save(`${filePrefix}-${proposal.indexLabel}-${proposal.id}-11x8.5.pdf`);
   }
 }

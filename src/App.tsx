@@ -25,6 +25,7 @@ import {
   CARD_PROPOSALS,
   createDefaultCustomization,
   type BackCoverStyle,
+  type CardCollection,
   type CardCustomization,
   type CardPalette,
   type CardProposal,
@@ -35,14 +36,31 @@ import {
   type PrintSides,
   type ProposalId,
 } from './data/cardProposals';
+import {
+  MAX_ELEMENTS_PER_CARD,
+  clampNumber,
+  createDecorationElement,
+  createLogoElement,
+  createTextElement,
+  duplicateCardElement,
+  type CardElement,
+  type PanelKey,
+} from './data/cardElements';
+import type { DecorationDefinition } from './data/christmasDecorations';
 import { CardPanelArtwork } from './components/CardPanelArtwork';
 import { CardStudioPreview } from './components/CardStudioPreview';
 import { DesignStyleCustomizer } from './components/DesignStyleCustomizer';
+import { ElementsInspector } from './components/ElementsInspector';
 import {
   DesignGeneratorModal,
   type GeneratedDesignResult,
 } from './components/DesignGeneratorModal';
 import { auth, googleProvider } from './lib/firebase';
+import {
+  loadAllAssets,
+  subscribeAssets,
+  type StoredLogoAsset,
+} from './services/assetStore';
 import {
   createSavedDesign,
   deleteSavedDesign,
@@ -54,7 +72,8 @@ import {
 import { computeInsideSpreadPlan } from './utils/insideLayout';
 import { generateProposalPdf } from './utils/pdfGenerator';
 
-type InspectorTab = 'style' | 'cover' | 'inside';
+type InspectorTab = 'style' | 'cover' | 'inside' | 'elements';
+type CollectionFilter = 'all' | CardCollection;
 
 const INSIDE_MODE_OPTIONS: { id: InsideSideMode; label: string }[] = [
   { id: 'blank', label: 'Blank' },
@@ -87,8 +106,23 @@ export default function App() {
       initial.proposals[0].id
   );
   const [inspectorTab, setInspectorTab] = useState<InspectorTab>('style');
+  const [collectionFilter, setCollectionFilter] =
+    useState<CollectionFilter>('all');
   const [focusSection, setFocusSection] = useState<'cover' | 'back' | 'inside'>(
     'cover'
+  );
+  const [focusRequestKey, setFocusRequestKey] = useState(0);
+  const [activeElementPanel, setActiveElementPanel] =
+    useState<PanelKey>('front');
+  const [selectedElementId, setSelectedElementId] = useState<string | null>(
+    null
+  );
+  const [logoAssets, setLogoAssets] = useState<StoredLogoAsset[]>([]);
+  const [undoMap, setUndoMap] = useState<Record<string, CardCustomization[]>>(
+    {}
+  );
+  const [redoMap, setRedoMap] = useState<Record<string, CardCustomization[]>>(
+    {}
   );
 
   const [user, setUser] = useState<User | null>(null);
@@ -113,9 +147,28 @@ export default function App() {
       document.fonts.load('400 48px "Great Vibes"'),
       document.fonts.load('500 48px "Caveat"'),
       document.fonts.load('500 48px "Dancing Script"'),
+      document.fonts.load('600 48px "Playfair Display"'),
+      document.fonts.load('400 36px "Lora"'),
+      document.fonts.load('600 36px "Plus Jakarta Sans"'),
     ]).then(() => {
       setFontsLoadedTick((t) => t + 1);
     });
+  }, []);
+
+  // Hydrate persistent Personal Logo Library (IndexedDB)
+  useEffect(() => {
+    let active = true;
+    const refresh = () => {
+      void loadAllAssets().then((items) => {
+        if (active) setLogoAssets(items);
+      });
+    };
+    refresh();
+    const unsub = subscribeAssets(refresh);
+    return () => {
+      active = false;
+      unsub();
+    };
   }, []);
 
   // Auth listener
@@ -219,6 +272,25 @@ export default function App() {
   const spreadPlan = computeInsideSpreadPlan(activeCustom);
   const side1Label = isTopFold ? 'Top Inside Page' : 'Left Inside Page';
   const side2Label = isTopFold ? 'Bottom Inside Page' : 'Right Inside Page';
+  const filteredDesigns = useMemo(() => {
+    if (collectionFilter === 'all') return designs;
+    return designs.filter((d) => {
+      if (d.collection) return d.collection === collectionFilter;
+      if (collectionFilter === 'christmas') {
+        return d.slug.startsWith('xmas');
+      }
+      if (collectionFilter === 'floral') {
+        return (
+          d.slug.includes('magnolia') ||
+          d.slug.includes('peony') ||
+          d.slug.includes('sapphire') ||
+          d.slug.includes('rose')
+        );
+      }
+      return !d.slug.startsWith('xmas');
+    });
+  }, [designs, collectionFilter]);
+
   const anyWriteActive =
     activeCustom.insideSide1Mode === 'write' ||
     activeCustom.insideSide2Mode === 'write';
@@ -300,6 +372,332 @@ export default function App() {
     );
     markDirty(activeProposal.id);
   };
+
+  const pushUndoSnapshot = (targetId = activeProposal.id) => {
+    const snap =
+      customizations[targetId] ?? createDefaultCustomization(activeProposal);
+    const clone: CardCustomization = {
+      ...snap,
+      elements: (snap.elements ?? []).map((el) => ({ ...el })),
+    };
+    setUndoMap((prev) => ({
+      ...prev,
+      [targetId]: [...(prev[targetId] ?? []).slice(-39), clone],
+    }));
+    setRedoMap((prev) => ({ ...prev, [targetId]: [] }));
+  };
+
+  const canUndo = (undoMap[activeProposal.id]?.length ?? 0) > 0;
+  const canRedo = (redoMap[activeProposal.id]?.length ?? 0) > 0;
+
+  const handleUndo = () => {
+    const stack = undoMap[activeProposal.id] ?? [];
+    if (stack.length === 0) return;
+    const previous = stack[stack.length - 1];
+    const current =
+      customizations[activeProposal.id] ??
+      createDefaultCustomization(activeProposal);
+    const currentClone: CardCustomization = {
+      ...current,
+      elements: (current.elements ?? []).map((el) => ({ ...el })),
+    };
+    setUndoMap((prev) => ({
+      ...prev,
+      [activeProposal.id]: stack.slice(0, -1),
+    }));
+    setRedoMap((prev) => ({
+      ...prev,
+      [activeProposal.id]: [
+        ...(prev[activeProposal.id] ?? []).slice(-39),
+        currentClone,
+      ],
+    }));
+    setCustomizations((prev) => ({
+      ...prev,
+      [activeProposal.id]: previous,
+    }));
+    markDirty(activeProposal.id);
+  };
+
+  const handleRedo = () => {
+    const stack = redoMap[activeProposal.id] ?? [];
+    if (stack.length === 0) return;
+    const next = stack[stack.length - 1];
+    const current =
+      customizations[activeProposal.id] ??
+      createDefaultCustomization(activeProposal);
+    const currentClone: CardCustomization = {
+      ...current,
+      elements: (current.elements ?? []).map((el) => ({ ...el })),
+    };
+    setRedoMap((prev) => ({
+      ...prev,
+      [activeProposal.id]: stack.slice(0, -1),
+    }));
+    setUndoMap((prev) => ({
+      ...prev,
+      [activeProposal.id]: [
+        ...(prev[activeProposal.id] ?? []).slice(-39),
+        currentClone,
+      ],
+    }));
+    setCustomizations((prev) => ({
+      ...prev,
+      [activeProposal.id]: next,
+    }));
+    markDirty(activeProposal.id);
+  };
+
+  const focusPanelInPreview = (panel: PanelKey) => {
+    setActiveElementPanel(panel);
+    if (panel === 'back') setFocusSection('back');
+    else if (panel === 'insideTopOrLeft' || panel === 'insideMain') {
+      setFocusSection('inside');
+    } else setFocusSection('cover');
+    setFocusRequestKey((k) => k + 1);
+  };
+
+  const handleSelectCanvasElement = (id: string | null, panel: PanelKey) => {
+    setSelectedElementId(id);
+    setActiveElementPanel(panel);
+    if (id) setInspectorTab('elements');
+  };
+
+  const updateElement = (
+    id: string,
+    patch: Partial<CardElement>,
+    recordUndo = true
+  ) => {
+    if (recordUndo) pushUndoSnapshot(activeProposal.id);
+    setCustomizations((prev) => {
+      const curr =
+        prev[activeProposal.id] ?? createDefaultCustomization(activeProposal);
+      const nextElements = (curr.elements ?? []).map((el) =>
+        el.id === id ? { ...el, ...patch } : el
+      );
+      return {
+        ...prev,
+        [activeProposal.id]: { ...curr, elements: nextElements },
+      };
+    });
+    markDirty(activeProposal.id);
+  };
+
+  const handleAddTextElement = () => {
+    const currElements = activeCustom.elements ?? [];
+    if (currElements.length >= MAX_ELEMENTS_PER_CARD) return;
+    pushUndoSnapshot(activeProposal.id);
+    const nextEl = createTextElement(activeElementPanel, currElements, {
+      color: activeProposal.palette.ink,
+      font:
+        activeProposal.collection === 'christmas'
+          ? 'great-vibes'
+          : 'playfair',
+    });
+    setCustomizations((prev) => {
+      const curr =
+        prev[activeProposal.id] ?? createDefaultCustomization(activeProposal);
+      return {
+        ...prev,
+        [activeProposal.id]: {
+          ...curr,
+          elements: [...(curr.elements ?? []), nextEl],
+        },
+      };
+    });
+    setSelectedElementId(nextEl.id);
+    focusPanelInPreview(activeElementPanel);
+    markDirty(activeProposal.id);
+  };
+
+  const handleAddLogoElement = (asset: StoredLogoAsset) => {
+    const currElements = activeCustom.elements ?? [];
+    if (currElements.length >= MAX_ELEMENTS_PER_CARD) return;
+    pushUndoSnapshot(activeProposal.id);
+    const nextEl = createLogoElement(
+      activeElementPanel,
+      currElements,
+      asset,
+      isTopFold
+    );
+    setCustomizations((prev) => {
+      const curr =
+        prev[activeProposal.id] ?? createDefaultCustomization(activeProposal);
+      return {
+        ...prev,
+        [activeProposal.id]: {
+          ...curr,
+          elements: [...(curr.elements ?? []), nextEl],
+        },
+      };
+    });
+    setSelectedElementId(nextEl.id);
+    focusPanelInPreview(activeElementPanel);
+    markDirty(activeProposal.id);
+  };
+
+  const handleAddDecorationElement = (dec: DecorationDefinition) => {
+    const currElements = activeCustom.elements ?? [];
+    if (currElements.length >= MAX_ELEMENTS_PER_CARD) return;
+    pushUndoSnapshot(activeProposal.id);
+    const nextEl = createDecorationElement(
+      activeElementPanel,
+      currElements,
+      dec.id,
+      dec.defaultPrimary,
+      dec.defaultSecondary,
+      dec.aspectRatio,
+      isTopFold
+    );
+    setCustomizations((prev) => {
+      const curr =
+        prev[activeProposal.id] ?? createDefaultCustomization(activeProposal);
+      return {
+        ...prev,
+        [activeProposal.id]: {
+          ...curr,
+          elements: [...(curr.elements ?? []), nextEl],
+        },
+      };
+    });
+    setSelectedElementId(nextEl.id);
+    focusPanelInPreview(activeElementPanel);
+    markDirty(activeProposal.id);
+  };
+
+  const handleDuplicateElement = (id: string) => {
+    const currElements = activeCustom.elements ?? [];
+    if (currElements.length >= MAX_ELEMENTS_PER_CARD) return;
+    const source = currElements.find((el) => el.id === id);
+    if (!source) return;
+    pushUndoSnapshot(activeProposal.id);
+    const copy = duplicateCardElement(source, currElements);
+    setCustomizations((prev) => {
+      const curr =
+        prev[activeProposal.id] ?? createDefaultCustomization(activeProposal);
+      return {
+        ...prev,
+        [activeProposal.id]: {
+          ...curr,
+          elements: [...(curr.elements ?? []), copy],
+        },
+      };
+    });
+    setSelectedElementId(copy.id);
+    markDirty(activeProposal.id);
+  };
+
+  const handleDeleteElement = (id: string) => {
+    const currElements = activeCustom.elements ?? [];
+    const target = currElements.find((el) => el.id === id);
+    if (!target || target.locked) return;
+    pushUndoSnapshot(activeProposal.id);
+    setCustomizations((prev) => {
+      const curr =
+        prev[activeProposal.id] ?? createDefaultCustomization(activeProposal);
+      return {
+        ...prev,
+        [activeProposal.id]: {
+          ...curr,
+          elements: (curr.elements ?? []).filter((el) => el.id !== id),
+        },
+      };
+    });
+    setSelectedElementId(null);
+    markDirty(activeProposal.id);
+  };
+
+  const handleReorderElement = (
+    id: string,
+    direction: 'forward' | 'backward'
+  ) => {
+    const currElements = activeCustom.elements ?? [];
+    const target = currElements.find((el) => el.id === id);
+    if (!target) return;
+    const panelItems = currElements
+      .filter((el) => el.panel === target.panel)
+      .slice()
+      .sort((a, b) => a.zIndex - b.zIndex);
+    const idx = panelItems.findIndex((el) => el.id === id);
+    const swapIdx = direction === 'forward' ? idx + 1 : idx - 1;
+    if (idx < 0 || swapIdx < 0 || swapIdx >= panelItems.length) return;
+    pushUndoSnapshot(activeProposal.id);
+    const temp = panelItems[idx];
+    panelItems[idx] = panelItems[swapIdx];
+    panelItems[swapIdx] = temp;
+    const zMap = new Map<string, number>();
+    panelItems.forEach((item, i) => zMap.set(item.id, 10 + i));
+    setCustomizations((prev) => {
+      const curr =
+        prev[activeProposal.id] ?? createDefaultCustomization(activeProposal);
+      return {
+        ...prev,
+        [activeProposal.id]: {
+          ...curr,
+          elements: (curr.elements ?? []).map((el) =>
+            zMap.has(el.id) ? { ...el, zIndex: zMap.get(el.id)! } : el
+          ),
+        },
+      };
+    });
+    markDirty(activeProposal.id);
+  };
+
+  // Keyboard shortcuts for Undo / Redo / Delete / Arrow Nudge
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement | null)?.tagName?.toLowerCase();
+      const isTyping =
+        tag === 'input' ||
+        tag === 'textarea' ||
+        tag === 'select' ||
+        Boolean((e.target as HTMLElement | null)?.isContentEditable);
+
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
+        if (isTyping) return;
+        e.preventDefault();
+        if (e.shiftKey) handleRedo();
+        else handleUndo();
+        return;
+      }
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'y') {
+        if (isTyping) return;
+        e.preventDefault();
+        handleRedo();
+        return;
+      }
+      if (isTyping || !selectedElementId) return;
+
+      const selected = (activeCustom.elements ?? []).find(
+        (el) => el.id === selectedElementId
+      );
+      if (!selected || selected.locked) return;
+
+      if (e.key === 'Delete' || e.key === 'Backspace') {
+        e.preventDefault();
+        handleDeleteElement(selected.id);
+        return;
+      }
+
+      const step = e.shiftKey ? 0.25 : 1;
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        updateElement(selected.id, { x: clampNumber(selected.x - step, 2, 98) });
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        updateElement(selected.id, { x: clampNumber(selected.x + step, 2, 98) });
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        updateElement(selected.id, { y: clampNumber(selected.y - step, 2, 98) });
+      } else if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        updateElement(selected.id, { y: clampNumber(selected.y + step, 2, 98) });
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedElementId, activeCustom, undoMap, redoMap, activeProposal.id]);
 
   const updateActiveCustom = (patch: Partial<CardCustomization>) => {
     setCustomizations((prev) => ({
@@ -732,13 +1130,13 @@ export default function App() {
                 Flat 8.5 × 11 Sheet · Fold in Half After Printing
               </p>
               <h1 className="font-display text-3xl sm:text-4xl font-semibold tracking-tight text-zinc-900 leading-[1.15]">
-                Happy Birthday Card Studio
+                Phifa Card Studio
               </h1>
               <p className="mt-3 text-base text-zinc-600 leading-relaxed">
-                Choose from golden balloons, floral cake, confetti ribbons, or
-                classic botanical designs. Customize colors, frames, dual-page
-                handwritten insides, and the back page crest or signature—then
-                export a print-ready 300 DPI PDF.
+                Design printable 8.5 × 11 Birthday, Christmas, and Botanical
+                cards with free-form text, your own transparent logo, editable
+                holiday decorations, dual-page handwritten insides, and 300 DPI
+                PDF export.
               </p>
             </div>
 
@@ -746,7 +1144,7 @@ export default function App() {
               <div className="bg-white border border-[#E2DDD2] rounded-xl px-4 py-3 flex items-center justify-between gap-4 self-start lg:self-auto">
                 <div className="text-xs text-zinc-600 leading-snug">
                   <span className="font-semibold text-zinc-900 block">
-                    Save your birthday cards &amp; custom designs
+                    Save your birthday, Christmas &amp; custom designs
                   </span>
                   Sign in with Google to persist your library across visits.
                 </div>
@@ -762,14 +1160,49 @@ export default function App() {
             )}
           </div>
 
-          {/* Scrollable Design Switcher Strip + Create New Button */}
-          <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
+          {/* Collection Filter + Scrollable Design Switcher Strip */}
+          <div className="mt-6 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-1 p-1 bg-[#EFECE5] rounded-lg border border-[#E2DDD2]">
+                {(
+                  [
+                    { id: 'all', label: `All (${designs.length})` },
+                    { id: 'birthday', label: 'Birthday' },
+                    { id: 'christmas', label: 'Christmas' },
+                    { id: 'floral', label: 'Floral & Roses' },
+                  ] as { id: CollectionFilter; label: string }[]
+                ).map((cat) => (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    onClick={() => setCollectionFilter(cat.id)}
+                    className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap cursor-pointer ${
+                      collectionFilter === cat.id
+                        ? 'bg-white text-zinc-900 shadow-xs'
+                        : 'text-zinc-600 hover:text-zinc-900'
+                    }`}
+                  >
+                    {cat.label}
+                  </button>
+                ))}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setIsGeneratorOpen(true)}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-[#8C5E3C] hover:bg-[#754D30] rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>Generate Custom Design</span>
+              </button>
+            </div>
+
             <div
               role="tablist"
               aria-label="Saved and proposed card designs"
               className="flex flex-wrap items-center gap-1.5 p-1 bg-[#EFECE5] rounded-lg border border-[#E2DDD2]"
             >
-              {designs.map((proposal) => {
+              {filteredDesigns.map((proposal) => {
                 const isActive = proposal.id === activeProposal.id;
                 const isDirty = dirtyIds.has(proposal.id);
                 return (
@@ -778,8 +1211,11 @@ export default function App() {
                     type="button"
                     role="tab"
                     aria-selected={isActive}
-                    onClick={() => setSelectedId(proposal.id)}
-                    className={`px-3.5 py-2 text-xs sm:text-sm font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                    onClick={() => {
+                      setSelectedId(proposal.id);
+                      setSelectedElementId(null);
+                    }}
+                    className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                       isActive
                         ? 'bg-white text-zinc-900 shadow-xs'
                         : 'text-zinc-600 hover:text-zinc-900'
@@ -791,25 +1227,25 @@ export default function App() {
                 );
               })}
             </div>
-
-            <button
-              type="button"
-              onClick={() => setIsGeneratorOpen(true)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-[#8C5E3C] hover:bg-[#754D30] rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              <Sparkles className="w-3.5 h-3.5" />
-              <span>Generate Custom Design</span>
-            </button>
           </div>
 
           {/* 2-Column Studio Workbench */}
           <div className="mt-7 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-            {/* Left Column: Full 8.5x11 Sheet & Folded Card Preview */}
+            {/* Left Column: Full 8.5x11 Sheet & Interactive Folded Card Preview */}
             <div className="lg:col-span-7 lg:sticky lg:top-24">
               <CardStudioPreview
                 proposal={activeProposal}
                 custom={activeCustom}
                 focusSection={focusSection}
+                focusRequestKey={focusRequestKey}
+                selectedElementId={selectedElementId}
+                canUndo={canUndo}
+                canRedo={canRedo}
+                onUndo={handleUndo}
+                onRedo={handleRedo}
+                onSelectElement={handleSelectCanvasElement}
+                onUpdateElement={updateElement}
+                onCommitElementSnapshot={() => pushUndoSnapshot(activeProposal.id)}
               />
             </div>
 
@@ -895,17 +1331,18 @@ export default function App() {
                 </div>
               </div>
 
-              {/* Smooth 3-Tab Inspector */}
+              {/* Smooth 4-Tab Inspector */}
               <div
                 role="tablist"
                 aria-label="Customization sections"
-                className="grid grid-cols-3 gap-1 p-1 bg-[#EFECE5] rounded-lg"
+                className="grid grid-cols-4 gap-1 p-1 bg-[#EFECE5] rounded-lg"
               >
                 {(
                   [
-                    { id: 'style', label: 'Design & Style' },
-                    { id: 'cover', label: 'Front & Back' },
-                    { id: 'inside', label: 'Inside Pages' },
+                    { id: 'style', label: 'Style' },
+                    { id: 'cover', label: 'Front/Back' },
+                    { id: 'inside', label: 'Inside' },
+                    { id: 'elements', label: 'Elements' },
                   ] as { id: InspectorTab; label: string }[]
                 ).map((tab) => (
                   <button
@@ -916,9 +1353,11 @@ export default function App() {
                     onClick={() => {
                       setInspectorTab(tab.id);
                       if (tab.id === 'inside') setFocusSection('inside');
-                      else setFocusSection('cover');
+                      else if (tab.id === 'elements') {
+                        focusPanelInPreview(activeElementPanel);
+                      } else setFocusSection('cover');
                     }}
-                    className={`px-2 py-2 text-xs font-semibold rounded-md transition-colors cursor-pointer text-center whitespace-nowrap ${
+                    className={`px-1.5 py-2 text-xs font-semibold rounded-md transition-colors cursor-pointer text-center whitespace-nowrap ${
                       inspectorTab === tab.id
                         ? 'bg-white text-zinc-900 shadow-xs'
                         : 'text-zinc-600 hover:text-zinc-900'
@@ -1430,6 +1869,35 @@ export default function App() {
                     </div>
                   )}
                 </div>
+              )}
+
+              {/* Tab 4: Editable Elements, Custom Logo Library & Christmas Decorations */}
+              {inspectorTab === 'elements' && (
+                <ElementsInspector
+                  activePanel={activeElementPanel}
+                  isTopFold={isTopFold}
+                  isDoubleSided={isDoubleSided}
+                  elements={activeCustom.elements ?? []}
+                  selectedElementId={selectedElementId}
+                  logoAssets={logoAssets}
+                  paletteInk={activeProposal.palette.ink}
+                  paletteAccent={activeProposal.palette.accent}
+                  onChangePanel={(panel) => {
+                    setSelectedElementId(null);
+                    focusPanelInPreview(panel);
+                  }}
+                  onSelectElement={(id) => setSelectedElementId(id)}
+                  onAddText={handleAddTextElement}
+                  onAddLogo={handleAddLogoElement}
+                  onAddDecoration={handleAddDecorationElement}
+                  onUpdateElement={updateElement}
+                  onDuplicateElement={handleDuplicateElement}
+                  onDeleteElement={handleDeleteElement}
+                  onReorderElement={handleReorderElement}
+                  onLogoLibraryChanged={() => {
+                    void loadAllAssets().then(setLogoAssets);
+                  }}
+                />
               )}
 
               {/* Fold Guides Toggle & Primary PDF Export */}

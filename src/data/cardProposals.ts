@@ -1,3 +1,8 @@
+import {
+  sanitizeCardElements,
+  type CardElement,
+} from './cardElements';
+
 export type StarterProposalId =
   | 'birthday-balloons-gold'
   | 'birthday-cake-floral'
@@ -6,8 +11,12 @@ export type StarterProposalId =
   | 'peony-champagne'
   | 'sapphire-garden'
   | 'crimson-roses'
-  | 'romantic-rose-arch';
+  | 'romantic-rose-arch'
+  | 'xmas-pine-gold'
+  | 'xmas-holly-arch'
+  | 'xmas-winter-tree';
 export type ProposalId = string;
+export type CardCollection = 'birthday' | 'christmas' | 'floral';
 export type FoldLayout = 'top-fold' | 'book-fold';
 export type PrintSides = 'single-sided' | 'double-sided';
 export type DuplexFlip = 'short-edge' | 'long-edge';
@@ -49,6 +58,8 @@ export interface CardProposal {
   defaultCoverKicker: string;
   defaultCoverHeadline: string;
   defaultCoverSubtitle: string;
+  collection?: CardCollection;
+  defaultElements?: CardElement[];
   promptUsed?: string;
 }
 
@@ -73,6 +84,7 @@ export interface CardCustomization {
   duplexFlip: DuplexFlip;
   foldLayout: FoldLayout;
   showFoldGuides: boolean;
+  elements?: CardElement[];
 }
 
 export function createDefaultCustomization(
@@ -99,6 +111,9 @@ export function createDefaultCustomization(
     duplexFlip: 'long-edge',
     foldLayout: 'top-fold',
     showFoldGuides: true,
+    elements: proposal.defaultElements
+      ? sanitizeCardElements(proposal.defaultElements)
+      : [],
   };
 }
 
@@ -222,6 +237,28 @@ export const CURATED_PALETTES: PalettePreset[] = [
       accent: '#71717A',
       hairline: '#D4D4D8',
       subtleFill: '#F4F4F5',
+    },
+  },
+  {
+    id: 'pine-crimson',
+    label: 'Pine & Crimson',
+    palette: {
+      ink: '#183629',
+      mutedInk: '#495E54',
+      accent: '#A82E36',
+      hairline: '#CCD6CE',
+      subtleFill: '#EDF1EC',
+    },
+  },
+  {
+    id: 'frosted-evergreen',
+    label: 'Winter Gold',
+    palette: {
+      ink: '#1F3A30',
+      mutedInk: '#4E625B',
+      accent: '#B08636',
+      hairline: '#D1D9D3',
+      subtleFill: '#F0F3F0',
     },
   },
 ];
@@ -465,5 +502,181 @@ export const CARD_PROPOSALS: CardProposal[] = [
     defaultCoverKicker: 'CELEBRATING YOU',
     defaultCoverHeadline: 'Happy Birthday',
     defaultCoverSubtitle: 'With heartfelt wishes and endless warmth',
+    collection: 'floral',
+  },
+  {
+    id: 'xmas-pine-gold',
+    slug: 'xmas-pine-gold',
+    sourceType: 'starter',
+    collection: 'christmas',
+    indexLabel: '09',
+    name: 'Classic Pine & Holly',
+    shortLabel: '09 · Pine & Holly',
+    tagline: 'Evergreen, Berries & Gold',
+    rationale:
+      'Watercolor spruce boughs, crimson winter holly berries, pinecones, and antique gold stars with editable holiday accents.',
+    paperSpec: '80–100 lb Warm White Matte Cardstock',
+    coverImage: '/src/assets/images/xmas_pine_gold_1798043276512.jpg',
+    imageCropInset: { x: 0.02, y: 0.02 },
+    artworkScale: 1.04,
+    wideCoverStyle: 'left-split',
+    borderStyle: 'double',
+    palette: {
+      ink: '#183629',
+      mutedInk: '#495E54',
+      accent: '#A82E36',
+      hairline: '#CCD6CE',
+      subtleFill: '#EDF1EC',
+    },
+    defaultCoverKicker: 'SEASON’S GREETINGS',
+    defaultCoverHeadline: 'Merry Christmas',
+    defaultCoverSubtitle: 'Wishing you peace, warmth, and joy all season long',
+    defaultElements: [
+      {
+        id: 'xmas-seed-star-1',
+        panel: 'front',
+        kind: 'decoration',
+        x: 88,
+        y: 20,
+        width: 8,
+        height: 12,
+        rotation: 0,
+        opacity: 0.9,
+        zIndex: 12,
+        locked: false,
+        aspectRatio: 1,
+        decorationId: 'xmas-star',
+        color: '#B8892D',
+        secondaryColor: '#E7CFA0',
+      },
+      {
+        id: 'xmas-seed-holly-back',
+        panel: 'back',
+        kind: 'decoration',
+        x: 50,
+        y: 22,
+        width: 11,
+        height: 12,
+        rotation: 0,
+        opacity: 0.85,
+        zIndex: 12,
+        locked: false,
+        aspectRatio: 1.35,
+        decorationId: 'xmas-holly',
+        color: '#24523A',
+        secondaryColor: '#B82E35',
+      },
+    ],
+  },
+  {
+    id: 'xmas-holly-arch',
+    slug: 'xmas-holly-arch',
+    sourceType: 'starter',
+    collection: 'christmas',
+    indexLabel: '10',
+    name: 'Holiday Garland Arch',
+    shortLabel: '10 · Holiday Arch',
+    tagline: 'Cedar, Silk Ribbon & Snowflakes',
+    rationale:
+      'Festive cedar and pine garland arch with satin antique gold bows, winter hellebores, and customizable snowflake overlays.',
+    paperSpec: '80–100 lb Smooth Ivory Cardstock',
+    coverImage: '/src/assets/images/xmas_holly_arch_1798043276747.jpg',
+    imageCropInset: { x: 0.02, y: 0.02 },
+    artworkScale: 1.04,
+    wideCoverStyle: 'bottom-arch',
+    borderStyle: 'double',
+    palette: {
+      ink: '#1F3A30',
+      mutedInk: '#4E625B',
+      accent: '#B08636',
+      hairline: '#D1D9D3',
+      subtleFill: '#F0F3F0',
+    },
+    defaultCoverKicker: 'WARM HOLIDAY WISHES',
+    defaultCoverHeadline: 'Merry Christmas',
+    defaultCoverSubtitle: 'May your days be merry, bright, and joyful',
+    defaultElements: [
+      {
+        id: 'xmas-seed-flake-l',
+        panel: 'front',
+        kind: 'decoration',
+        x: 15,
+        y: 24,
+        width: 7.5,
+        height: 11.5,
+        rotation: 12,
+        opacity: 0.72,
+        zIndex: 12,
+        locked: false,
+        aspectRatio: 1,
+        decorationId: 'xmas-snowflake',
+        color: '#6F8FA8',
+        secondaryColor: '#B08636',
+      },
+      {
+        id: 'xmas-seed-flake-r',
+        panel: 'front',
+        kind: 'decoration',
+        x: 85,
+        y: 24,
+        width: 7.5,
+        height: 11.5,
+        rotation: -12,
+        opacity: 0.72,
+        zIndex: 13,
+        locked: false,
+        aspectRatio: 1,
+        decorationId: 'xmas-snowflake',
+        color: '#6F8FA8',
+        secondaryColor: '#B08636',
+      },
+    ],
+  },
+  {
+    id: 'xmas-winter-tree',
+    slug: 'xmas-winter-tree',
+    sourceType: 'starter',
+    collection: 'christmas',
+    indexLabel: '11',
+    name: 'Snowy Evergreen Tree',
+    shortLabel: '11 · Snowy Tree',
+    tagline: 'Minimalist Winter Watercolor',
+    rationale:
+      'A serene snow-dusted spruce adorned with champagne baubles on crisp white cardstock—ready for your logo and holiday note.',
+    paperSpec: '80 lb Smooth White or Cotton Cardstock',
+    coverImage: '/src/assets/images/xmas_winter_tree_1798043278929.jpg',
+    imageCropInset: { x: 0.02, y: 0.02 },
+    artworkScale: 1.04,
+    wideCoverStyle: 'left-split',
+    borderStyle: 'single',
+    palette: {
+      ink: '#1F3A30',
+      mutedInk: '#54665F',
+      accent: '#B08636',
+      hairline: '#D6DDD7',
+      subtleFill: '#F2F5F2',
+    },
+    defaultCoverKicker: 'JOY TO THE WORLD',
+    defaultCoverHeadline: 'Merry Christmas',
+    defaultCoverSubtitle: 'With warmest wishes for the holidays and New Year',
+    defaultElements: [
+      {
+        id: 'xmas-seed-bow-back',
+        panel: 'back',
+        kind: 'decoration',
+        x: 50,
+        y: 20,
+        width: 10,
+        height: 12,
+        rotation: 0,
+        opacity: 0.9,
+        zIndex: 12,
+        locked: false,
+        aspectRatio: 1.25,
+        decorationId: 'xmas-bow',
+        color: '#9E2A32',
+        secondaryColor: '#C8A04A',
+      },
+    ],
   },
 ];

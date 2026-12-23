@@ -67,7 +67,8 @@ service cloud.firestore {
           'insideSide1Greeting', 'insideSide1Message', 'insideSide1Signoff',
           'insideSide2Mode', 'insideSide2Greeting', 'insideSide2Message',
           'insideSide2Signoff', 'insideFont', 'printSides', 'duplexFlip',
-          'foldLayout', 'showFoldGuides', 'promptUsed', 'createdAt', 'updatedAt'
+          'foldLayout', 'showFoldGuides', 'elements', 'promptUsed', 'createdAt',
+          'updatedAt'
         ])
         && data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 && data.ownerId == request.auth.uid
         && data.slug is string && data.slug.size() >= 1 && data.slug.size() <= 80 && data.slug.matches('^[a-zA-Z0-9_\\-]+$')
@@ -106,6 +107,14 @@ service cloud.firestore {
         && data.duplexFlip in ['short-edge', 'long-edge']
         && data.foldLayout in ['top-fold', 'book-fold']
         && data.showFoldGuides is bool
+        && (
+          !('elements' in data)
+          || (
+            data.elements is list
+            && data.elements.size() <= 40
+            && (data.elements.size() == 0 || data.elements[0] is map)
+          )
+        )
         && data.promptUsed is string && data.promptUsed.size() <= 400
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
@@ -134,11 +143,12 @@ service cloud.firestore {
             'coverImage', 'wideCoverStyle', 'borderStyle', 'artworkScale',
             'inkColor', 'mutedInkColor', 'accentColor', 'hairlineColor',
             'subtleFillColor', 'bossName', 'coverKicker', 'coverHeadline',
-            'coverSubtitle', 'insideSide1Mode', 'insideSide1Greeting',
+            'coverSubtitle', 'backStyle', 'backSignatureText',
+            'backSignatureFont', 'insideSide1Mode', 'insideSide1Greeting',
             'insideSide1Message', 'insideSide1Signoff', 'insideSide2Mode',
             'insideSide2Greeting', 'insideSide2Message', 'insideSide2Signoff',
             'insideFont', 'printSides', 'duplexFlip', 'foldLayout',
-            'showFoldGuides', 'updatedAt'
+            'showFoldGuides', 'elements', 'updatedAt'
           ])
         );
       allow delete: if isSignedIn() && isEmailVerified() && isValidId(designId) && isOwner(existing().ownerId);

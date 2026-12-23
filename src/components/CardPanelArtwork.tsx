@@ -13,13 +13,24 @@ import {
   PRINT_DPI,
   type InsidePagePlan,
 } from '../utils/insideLayout';
+import type { CardElement, PanelKey } from '../data/cardElements';
+import { CanvasElementLayer } from './CanvasElementLayer';
 
 interface CardPanelArtworkProps {
   proposal: CardProposal;
   custom: CardCustomization;
-  panel: 'front' | 'back' | 'insideTopOrLeft' | 'insideMain';
+  panel: PanelKey;
   rotated180?: boolean;
   compact?: boolean;
+  interactive?: boolean;
+  selectedElementId?: string | null;
+  onSelectElement?: (id: string | null, panel: PanelKey) => void;
+  onUpdateElement?: (
+    id: string,
+    patch: Partial<CardElement>,
+    recordUndo?: boolean
+  ) => void;
+  onCommitElementSnapshot?: () => void;
 }
 
 function getInsideFontClass(font: InsideHandwritingFont): string {
@@ -51,6 +62,11 @@ export const CardPanelArtwork: React.FC<CardPanelArtworkProps> = ({
   panel,
   rotated180 = false,
   compact = false,
+  interactive = false,
+  selectedElementId = null,
+  onSelectElement,
+  onUpdateElement,
+  onCommitElementSnapshot,
 }) => {
   const { palette } = proposal;
   const isWide = custom.foldLayout === 'top-fold';
@@ -61,6 +77,20 @@ export const CardPanelArtwork: React.FC<CardPanelArtworkProps> = ({
     ? proposal.coverImage
     : '';
   const frameBorderStyle = getFrameBorderStyle(proposal.borderStyle, palette);
+
+  const elements = custom.elements ?? [];
+  const elementOverlay = (
+    <CanvasElementLayer
+      panel={panel}
+      elements={elements}
+      isWide={isWide}
+      interactive={interactive}
+      selectedId={selectedElementId}
+      onSelectElement={onSelectElement}
+      onUpdateElement={onUpdateElement}
+      onCommitElementSnapshot={onCommitElementSnapshot}
+    />
+  );
 
   // Exact 0.45 in physical safe margin on 8.5 x 5.5 (or 5.5 x 8.5)
   const frameInsetStyle: React.CSSProperties = isWide
@@ -73,6 +103,7 @@ export const CardPanelArtwork: React.FC<CardPanelArtworkProps> = ({
         return (
           <div
             className={`relative w-full h-full overflow-hidden bg-white select-none ${rotationClass}`}
+            style={{ containerType: 'inline-size' }}
           >
             <div
               className="absolute overflow-hidden"
@@ -172,6 +203,7 @@ export const CardPanelArtwork: React.FC<CardPanelArtworkProps> = ({
                 </p>
               </div>
             </div>
+            {elementOverlay}
           </div>
         );
       }
@@ -179,6 +211,7 @@ export const CardPanelArtwork: React.FC<CardPanelArtworkProps> = ({
       return (
         <div
           className={`relative w-full h-full overflow-hidden bg-white select-none ${rotationClass}`}
+          style={{ containerType: 'inline-size' }}
         >
           <div
             className="absolute overflow-hidden"
@@ -268,6 +301,7 @@ export const CardPanelArtwork: React.FC<CardPanelArtworkProps> = ({
               </p>
             </div>
           </div>
+          {elementOverlay}
         </div>
       );
     }
@@ -275,6 +309,7 @@ export const CardPanelArtwork: React.FC<CardPanelArtworkProps> = ({
     return (
       <div
         className={`relative w-full h-full overflow-hidden bg-white select-none ${rotationClass}`}
+        style={{ containerType: 'inline-size' }}
       >
         <div
           className="absolute overflow-hidden"
@@ -374,6 +409,7 @@ export const CardPanelArtwork: React.FC<CardPanelArtworkProps> = ({
             </p>
           </div>
         </div>
+        {elementOverlay}
       </div>
     );
   }
@@ -443,6 +479,7 @@ export const CardPanelArtwork: React.FC<CardPanelArtworkProps> = ({
             </div>
           )}
         </div>
+        {elementOverlay}
       </div>
     );
   }
@@ -545,6 +582,7 @@ export const CardPanelArtwork: React.FC<CardPanelArtworkProps> = ({
             })}
           </div>
         </div>
+        {elementOverlay}
       </div>
     );
   }
@@ -552,6 +590,7 @@ export const CardPanelArtwork: React.FC<CardPanelArtworkProps> = ({
   return (
     <div
       className={`relative w-full h-full overflow-hidden bg-white select-none ${rotationClass}`}
+      style={{ containerType: 'inline-size' }}
     >
       <div
         className="absolute flex flex-col justify-center px-[10%] py-[10%]"
@@ -566,6 +605,7 @@ export const CardPanelArtwork: React.FC<CardPanelArtworkProps> = ({
           </div>
         )}
       </div>
+      {elementOverlay}
     </div>
   );
 };

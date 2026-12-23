@@ -28,6 +28,7 @@ import {
   type PrintSides,
   type WideCoverStyle,
 } from '../data/cardProposals';
+import { sanitizeCardElements } from '../data/cardElements';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
 
 const COLLECTION_NAME = 'cardDesigns';
@@ -134,6 +135,7 @@ function toFirestoreBaseFields(
     duplexFlip: custom.duplexFlip as DuplexFlip,
     foldLayout: custom.foldLayout as FoldLayout,
     showFoldGuides: Boolean(custom.showFoldGuides),
+    elements: sanitizeCardElements(custom.elements),
     promptUsed: clampStr(proposal.promptUsed ?? '', 400),
   };
 }
@@ -206,6 +208,9 @@ function docToSavedEntry(
         starterMatch?.defaultCoverSubtitle ||
         'Celebrating you today and always'
     ),
+    collection:
+      starterMatch?.collection ??
+      (slug.startsWith('xmas') ? 'christmas' : 'birthday'),
     promptUsed: String(data.promptUsed ?? ''),
   };
 
@@ -252,6 +257,9 @@ function docToSavedEntry(
     foldLayout: data.foldLayout === 'book-fold' ? 'book-fold' : 'top-fold',
     showFoldGuides:
       typeof data.showFoldGuides === 'boolean' ? data.showFoldGuides : true,
+    elements: Array.isArray(data.elements)
+      ? sanitizeCardElements(data.elements)
+      : [],
   };
 
   const updatedAtMs =
@@ -314,18 +322,23 @@ export async function seedStarterDesignsIfEmpty(
     if (typeof window !== 'undefined') {
       window.localStorage.setItem(`phifa_roses_seeded_${uid}`, '1');
       window.localStorage.setItem(`phifa_birthday_v2_seeded_${uid}`, '1');
+      window.localStorage.setItem(`phifa_xmas_v1_seeded_${uid}`, '1');
     }
     return true;
   }
 
   const roseSeedKey = `phifa_roses_seeded_${uid}`;
   const birthdaySeedKey = `phifa_birthday_v2_seeded_${uid}`;
+  const xmasSeedKey = `phifa_xmas_v1_seeded_${uid}`;
   const alreadySeededRoses =
     typeof window !== 'undefined' &&
     window.localStorage.getItem(roseSeedKey) === '1';
   const alreadySeededBirthday =
     typeof window !== 'undefined' &&
     window.localStorage.getItem(birthdaySeedKey) === '1';
+  const alreadySeededXmas =
+    typeof window !== 'undefined' &&
+    window.localStorage.getItem(xmasSeedKey) === '1';
 
   let addedAny = false;
   const slugsToEnsure: string[] = [];
@@ -337,6 +350,13 @@ export async function seedStarterDesignsIfEmpty(
       'birthday-balloons-gold',
       'birthday-cake-floral',
       'birthday-confetti-arch'
+    );
+  }
+  if (!alreadySeededXmas) {
+    slugsToEnsure.push(
+      'xmas-pine-gold',
+      'xmas-holly-arch',
+      'xmas-winter-tree'
     );
   }
 
@@ -367,6 +387,7 @@ export async function seedStarterDesignsIfEmpty(
     if (typeof window !== 'undefined') {
       window.localStorage.setItem(roseSeedKey, '1');
       window.localStorage.setItem(birthdaySeedKey, '1');
+      window.localStorage.setItem(xmasSeedKey, '1');
     }
     return addedAny;
   }
@@ -513,6 +534,7 @@ export async function updateSavedDesign(
     duplexFlip: base.duplexFlip,
     foldLayout: base.foldLayout,
     showFoldGuides: base.showFoldGuides,
+    elements: base.elements,
     updatedAt: serverTimestamp(),
   };
 

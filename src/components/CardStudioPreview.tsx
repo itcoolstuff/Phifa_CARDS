@@ -1,11 +1,26 @@
 import React, { useEffect, useState } from 'react';
+import { Redo2, Undo2 } from 'lucide-react';
 import type { CardCustomization, CardProposal } from '../data/cardProposals';
+import type { CardElement, PanelKey } from '../data/cardElements';
 import { CardPanelArtwork } from './CardPanelArtwork';
 
 interface CardStudioPreviewProps {
   proposal: CardProposal;
   custom: CardCustomization;
   focusSection?: 'cover' | 'back' | 'inside';
+  focusRequestKey?: number;
+  selectedElementId?: string | null;
+  canUndo?: boolean;
+  canRedo?: boolean;
+  onUndo?: () => void;
+  onRedo?: () => void;
+  onSelectElement?: (id: string | null, panel: PanelKey) => void;
+  onUpdateElement?: (
+    id: string,
+    patch: Partial<CardElement>,
+    recordUndo?: boolean
+  ) => void;
+  onCommitElementSnapshot?: () => void;
 }
 
 type PreviewMode = 'print-sheet' | 'folded';
@@ -15,6 +30,15 @@ export const CardStudioPreview: React.FC<CardStudioPreviewProps> = ({
   proposal,
   custom,
   focusSection,
+  focusRequestKey = 0,
+  selectedElementId = null,
+  canUndo = false,
+  canRedo = false,
+  onUndo,
+  onRedo,
+  onSelectElement,
+  onUpdateElement,
+  onCommitElementSnapshot,
 }) => {
   const [previewMode, setPreviewMode] = useState<PreviewMode>('print-sheet');
   const [foldedFace, setFoldedFace] = useState<FoldedFace>('outside');
@@ -30,6 +54,15 @@ export const CardStudioPreview: React.FC<CardStudioPreviewProps> = ({
     }
   }, [focusSection]);
 
+  useEffect(() => {
+    if (focusRequestKey > 0) {
+      setPreviewMode('folded');
+      if (focusSection === 'inside') setFoldedFace('inside');
+      else if (focusSection === 'back') setFoldedFace('back');
+      else setFoldedFace('outside');
+    }
+  }, [focusRequestKey, focusSection]);
+
   const isTopFold = custom.foldLayout === 'top-fold';
   const isDoubleSided = custom.printSides === 'double-sided';
   const pdfNeedsPage2Flip =
@@ -44,30 +77,57 @@ export const CardStudioPreview: React.FC<CardStudioPreviewProps> = ({
   return (
     <div className="flex flex-col">
       {/* Studio View Controls */}
-      <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[#E5DFD5]">
-        <div className="flex items-center gap-1 p-1 bg-[#EFECE5] rounded-lg">
-          <button
-            type="button"
-            onClick={() => setPreviewMode('print-sheet')}
-            className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-              previewMode === 'print-sheet'
-                ? 'bg-white text-zinc-900 shadow-xs'
-                : 'text-zinc-600 hover:text-zinc-900'
-            }`}
-          >
-            8.5 × 11 Flat Sheet
-          </button>
-          <button
-            type="button"
-            onClick={() => setPreviewMode('folded')}
-            className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-              previewMode === 'folded'
-                ? 'bg-white text-zinc-900 shadow-xs'
-                : 'text-zinc-600 hover:text-zinc-900'
-            }`}
-          >
-            After Folding ({cardDimensions})
-          </button>
+      <div className="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-[#E5DFD5]">
+        <div className="flex items-center gap-2 flex-wrap">
+          <div className="flex items-center gap-1 p-1 bg-[#EFECE5] rounded-lg">
+            <button
+              type="button"
+              onClick={() => setPreviewMode('print-sheet')}
+              className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                previewMode === 'print-sheet'
+                  ? 'bg-white text-zinc-900 shadow-xs'
+                  : 'text-zinc-600 hover:text-zinc-900'
+              }`}
+            >
+              8.5 × 11 Flat Sheet
+            </button>
+            <button
+              type="button"
+              onClick={() => setPreviewMode('folded')}
+              className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                previewMode === 'folded'
+                  ? 'bg-white text-zinc-900 shadow-xs'
+                  : 'text-zinc-600 hover:text-zinc-900'
+              }`}
+            >
+              After Folding ({cardDimensions})
+            </button>
+          </div>
+
+          {(onUndo || onRedo) && (
+            <div className="flex items-center gap-0.5 p-1 bg-[#EFECE5] rounded-lg">
+              <button
+                type="button"
+                disabled={!canUndo}
+                onClick={onUndo}
+                title="Undo (Ctrl/Cmd+Z)"
+                aria-label="Undo"
+                className="p-1.5 text-zinc-700 hover:bg-white disabled:opacity-35 rounded-md transition-colors cursor-pointer disabled:cursor-not-allowed"
+              >
+                <Undo2 className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                disabled={!canRedo}
+                onClick={onRedo}
+                title="Redo (Ctrl/Cmd+Shift+Z)"
+                aria-label="Redo"
+                className="p-1.5 text-zinc-700 hover:bg-white disabled:opacity-35 rounded-md transition-colors cursor-pointer disabled:cursor-not-allowed"
+              >
+                <Redo2 className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          )}
         </div>
 
         {previewMode === 'folded' ? (
@@ -313,6 +373,11 @@ export const CardStudioPreview: React.FC<CardStudioPreviewProps> = ({
                 proposal={proposal}
                 custom={custom}
                 panel="back"
+                interactive={Boolean(onUpdateElement)}
+                selectedElementId={selectedElementId}
+                onSelectElement={onSelectElement}
+                onUpdateElement={onUpdateElement}
+                onCommitElementSnapshot={onCommitElementSnapshot}
               />
             </div>
             <p className="mt-4 text-xs text-stone-500 text-center">
@@ -337,6 +402,11 @@ export const CardStudioPreview: React.FC<CardStudioPreviewProps> = ({
                 proposal={proposal}
                 custom={custom}
                 panel="front"
+                interactive={Boolean(onUpdateElement)}
+                selectedElementId={selectedElementId}
+                onSelectElement={onSelectElement}
+                onUpdateElement={onUpdateElement}
+                onCommitElementSnapshot={onCommitElementSnapshot}
               />
             </div>
             <p className="mt-4 text-xs text-stone-500 text-center">
@@ -361,6 +431,11 @@ export const CardStudioPreview: React.FC<CardStudioPreviewProps> = ({
                     custom={custom}
                     panel="insideTopOrLeft"
                     compact
+                    interactive={Boolean(onUpdateElement)}
+                    selectedElementId={selectedElementId}
+                    onSelectElement={onSelectElement}
+                    onUpdateElement={onUpdateElement}
+                    onCommitElementSnapshot={onCommitElementSnapshot}
                   />
                 ) : (
                   <div className="w-full h-full bg-white" />
@@ -374,6 +449,11 @@ export const CardStudioPreview: React.FC<CardStudioPreviewProps> = ({
                     custom={custom}
                     panel="insideMain"
                     compact
+                    interactive={Boolean(onUpdateElement)}
+                    selectedElementId={selectedElementId}
+                    onSelectElement={onSelectElement}
+                    onUpdateElement={onUpdateElement}
+                    onCommitElementSnapshot={onCommitElementSnapshot}
                   />
                 ) : (
                   <div className="w-full h-full bg-white flex items-center justify-center">
@@ -406,6 +486,11 @@ export const CardStudioPreview: React.FC<CardStudioPreviewProps> = ({
                     proposal={proposal}
                     custom={custom}
                     panel="insideTopOrLeft"
+                    interactive={Boolean(onUpdateElement)}
+                    selectedElementId={selectedElementId}
+                    onSelectElement={onSelectElement}
+                    onUpdateElement={onUpdateElement}
+                    onCommitElementSnapshot={onCommitElementSnapshot}
                   />
                 ) : (
                   <div className="w-full h-full bg-white" />
@@ -418,6 +503,11 @@ export const CardStudioPreview: React.FC<CardStudioPreviewProps> = ({
                     proposal={proposal}
                     custom={custom}
                     panel="insideMain"
+                    interactive={Boolean(onUpdateElement)}
+                    selectedElementId={selectedElementId}
+                    onSelectElement={onSelectElement}
+                    onUpdateElement={onUpdateElement}
+                    onCommitElementSnapshot={onCommitElementSnapshot}
                   />
                 ) : (
                   <div className="w-full h-full bg-white flex items-center justify-center px-6 text-center">
