@@ -1,224 +1,219 @@
-# PROJECT: PHIFA CARDS — EDITOR ENHANCEMENT
+# PHIFA CARD ATELIER — MILESTONE 2
+## Advanced Editing, Expanded Design Library and AI Design Assistant
 
-You are working on my EXISTING PHIFA CARDS application.
+Continue developing the EXISTING Phifa Card Atelier application.
 
-This is an enhancement project, NOT a rebuild.
+The current implementation of editable elements, logo upload, Christmas decorations, saved designs and PDF generation is a good foundation.
 
-## 1. MOST IMPORTANT RULE
+Do not rebuild it.
 
-Do not reinvent the wheel.
+### OBJECTIVE
 
-First inspect the entire existing project and understand how its current card editor, templates, preview, saved designs, Firebase integration, and PDF generation work.
+Turn the existing application into a more capable card design studio.
 
-Keep the existing architecture and extend it.
+The three priorities are:
 
-**Do not:**
-- Replace the existing application with a new implementation.
-- Remove or redesign working features unnecessarily.
-- Delete existing card designs or saved user data.
-- Change existing print dimensions, margins, fold layouts, duplex settings, or PDF quality without a clear technical reason.
-- Create a separate Christmas application.
+1. Expand the available design elements and decorations.
+2. Give users much greater control over editing and arranging elements.
+3. Introduce an AI Design Assistant that can automatically create attractive, fully editable card designs.
 
-All existing functionality must continue working.
+### PART 1 — EXPAND THE DESIGN LIBRARY
 
-## 2. IMPROVE THE EXISTING EDITOR
+Expand the existing decoration library substantially.
 
-I want more freedom when customizing cards.
+Include:
+- More Christmas illustrations and decorations.
+- New Year elements.
+- Floral and botanical elements.
+- Birthday decorations.
+- Wedding and anniversary elements.
+- Elegant borders, frames and corner decorations.
+- Geometric patterns and backgrounds.
+- Ribbons, ornaments, badges and decorative shapes.
+- Additional artistic illustrations.
 
-Improve the existing editing interface with these capabilities:
+Create original, consistent-quality vector assets where possible.
 
-### Editable elements
-- Add text elements.
-- Edit existing text.
-- Change font, size, color, alignment, and weight.
-- Move elements freely.
-- Resize elements.
-- Rotate elements.
-- Adjust opacity where appropriate.
-- Duplicate elements.
-- Delete elements.
-- Bring elements forward or send them backward.
-- Lock/unlock elements to prevent accidental movement.
-- Provide undo and redo.
+Organize assets into searchable categories and collections.
 
-### Better positioning
-Allow users to position elements precisely on the card.
+Allow users to:
+- Preview elements.
+- Add them to a card.
+- Recolor supported elements.
+- Resize, rotate and reposition them.
+- Save frequently used elements.
+- Reuse their own uploaded assets.
 
-Provide convenient alignment and positioning controls where possible.
+Do not remove the existing Christmas collection.
 
-The editor should make it easy to place objects exactly where they belong without fighting the interface.
+### PART 2 — ADVANCED EDITING
 
-Keep the interface clean, intuitive, and desktop-friendly, while remaining usable on mobile.
+Improve the current Elements editor.
 
-## 3. CUSTOM LOGO UPLOAD
+Add:
+- Multi-select.
+- Group and ungroup.
+- Align left, right, center, top and bottom.
+- Distribute elements evenly.
+- Snap-to-center and snap-to-guides.
+- Visual margin and safe-area guides.
+- Precise X/Y position and width/height controls.
+- Better typography controls.
+- Text color and styling options.
+- Element duplication.
+- Layer management.
+- Lock and unlock.
+- Bring forward, send backward, bring to front and send to back.
+- Undo and redo for all editing operations.
 
-This is an important feature.
+Make the editor easy to use without overcrowding the interface.
 
-I want to upload my own logo and place it ANYWHERE I WANT on a card.
+Preserve the existing front, back and inside editing workflow.
 
-Requirements:
-- Upload PNG and JPG images.
-- Support transparent PNG logos.
-- Support SVG only when safely validated and sanitized.
-- Display the uploaded logo in the editor.
-- Freely move, resize, and rotate it.
-- Adjust opacity.
-- Duplicate or remove it.
-- Place it on the front, back, or inside pages.
-- Preserve its proportions when resizing.
-- Allow the logo to be reused in other cards.
-- Provide a simple personal assets/library area for uploaded logos.
+### PART 3 — AI DESIGN ASSISTANT
 
-Do not restrict the logo to a predefined position or a fixed logo placeholder.
+Introduce a new AI Design Assistant inside the existing application.
 
-The user must control its placement.
+The user should be able to describe the card they want in natural language.
 
-Preserve uploaded assets between sessions using an appropriate storage solution. Inspect the existing Firebase configuration first. If Firebase Storage is available or can safely be added, use it with suitable access rules. Do not store large image files as base64 inside Firestore documents.
+Examples:
+- Create an elegant Christmas card with gold decorations and a large tree.
+- Make a modern minimalist Christmas card with plenty of white space.
+- Create a colorful birthday card for a child.
+- Design a sophisticated New Year greeting with gold typography.
 
-If a safe persistent storage solution is not available, explain the limitation and implement an appropriate local-first fallback rather than silently losing uploaded assets.
+Allow the user to specify:
+- Occasion.
+- Design style.
+- Preferred colors.
+- Decorations.
+- Message or text.
+- Logo usage.
+- Overall design mood.
+- Preferred layout.
 
-## 4. CUSTOMIZABLE CHRISTMAS CARDS
+### AI DESIGN GENERATION
 
-Add Christmas card designs to the EXISTING card application.
+The AI should generate multiple design proposals, preferably 3–5 variations.
 
-Christmas cards should be selectable alongside the current card designs.
+IMPORTANT TECHNICAL REQUIREMENT:
 
-Do not replace existing designs.
+Do not generate a single flattened card image and use it as the complete design.
 
-Include a collection of Christmas visual elements, such as:
-- Christmas trees.
-- Snowflakes.
-- Stars.
-- Bells.
-- Christmas ornaments.
-- Holly and berries.
-- Pine branches.
-- Ribbons and bows.
-- Wreaths.
-- Christmas borders and decorative backgrounds.
+The AI must compose designs using the application's existing editable element system.
 
-These must be editable elements, not permanently baked into the design.
-
-Users should be able to:
-- Add and remove decorations.
-- Move, resize, rotate, and duplicate them.
-- Change their position and layering.
-- Add their own text and messages.
-- Upload and position their own logo.
-- Customize colors and backgrounds.
-- Save their customized Christmas card.
-
-The Christmas collection must work with the existing card workflow, including the current front, back, and inside-page editing options wherever applicable.
-
-## 5. PREVIEW AND PDF MUST MATCH
-
-This is a critical requirement.
-
-The existing application has a React-based preview and a separate PDF rendering process.
-
-Any new element must appear correctly in BOTH.
-
-Update the relevant rendering systems so that:
-- Uploaded logos appear in the preview and exported PDF.
-- Text and decorations appear in the preview and exported PDF.
-- Position, rotation, size, opacity, and layering are preserved.
-- Transparent images render correctly.
-- The exported PDF maintains the existing print quality and dimensions.
-
-Do not implement an editor feature that works only in the preview but disappears from the exported PDF.
-
-Maintain the existing 300 DPI output and current printing behavior.
-
-## 6. SAVE AND RESTORE
-
-Customized designs must remain editable after saving.
-
-Preserve the existing saved-design functionality.
-
-Ensure that the saved design retains:
-- Text and formatting.
-- Logo references.
+A generated design should contain separate objects such as:
+- Text elements.
 - Decoration elements.
-- Element positions and dimensions.
-- Rotation and opacity.
-- Layer ordering.
-- Selected card design and layout.
+- Logo references.
+- Background elements.
+- Borders and frames.
 
-Avoid breaking existing saved designs. Existing records must remain readable even if they do not contain the new properties.
+Each object must remain independently editable after generation.
 
-Use safe defaults and backward-compatible data handling.
+Use the existing card element model and rendering pipeline wherever possible.
 
-## 7. FUTURE FEATURE — BULK PERSONALIZED CARD GENERATION
+The AI should determine:
+- Element selection.
+- Element placement.
+- Element sizing.
+- Rotation.
+- Layer order.
+- Color combinations.
+- Typography hierarchy.
+- Visual balance.
+- Spacing and alignment.
 
-This is NOT the main implementation milestone, but keep it in mind when designing the editor's data structure.
+Use a structured, validated design representation rather than allowing AI output to directly modify application code or execute arbitrary markup.
 
-Later, I want to upload an Excel or Word document containing information such as:
+### AI INTERACTION
 
-| Name | Personal message or quote |
-|---|---|
-| John | Wishing you a wonderful Christmas |
-| Mary | May this season bring you happiness |
-| Peter | Best wishes for the New Year |
+After generating proposals, allow the user to:
 
-The application should eventually:
-1. Read the uploaded document.
-2. Extract names and messages.
-3. Let me select a card design.
-4. Automatically insert each person's name and message into the appropriate locations.
-5. Generate one personalized card per person.
-6. Combine all cards into a print-ready PDF.
+- Preview each proposal.
+- Select a preferred design.
+- Apply it to the current card.
+- Generate alternative proposals.
+- Shuffle decorations.
+- Replace an individual decoration.
+- Ask AI to improve the layout.
+- Ask AI to make the design more elegant, simpler, more colorful, etc.
+- Keep the current text and logo while changing the decorations.
+- Lock certain elements so AI cannot modify them.
 
-For example, 25 names should produce 25 personalized cards in one PDF.
+Provide a Surprise Me option that automatically creates an interesting design using the available library.
 
-The future feature should support both Excel and Word imports if practical.
+Never silently overwrite an existing saved design.
 
-For now, keep the new editor architecture compatible with reusable text placeholders such as {{name}} and {{message}}. Do not build the complete bulk-import system yet.
+Always provide a way to undo AI changes.
 
-## 8. IMPLEMENTATION APPROACH
+### PART 4 — DESIGN QUALITY
 
-Work in these stages:
+The AI must follow basic professional graphic design principles:
 
-**Stage A — Editor improvements**
-- Inspect the current editor.
-- Improve element editing and positioning.
-- Implement logo upload and placement.
-- Implement asset reuse and persistence.
+- Good visual hierarchy.
+- Balanced composition.
+- Consistent typography.
+- Appropriate whitespace.
+- Readable text.
+- Proper contrast.
+- Consistent color palettes.
+- Correct margins and safe printing areas.
 
-**Stage B — Christmas collection**
-- Add Christmas designs and editable decorations.
-- Integrate them into the existing card selection and editing workflow.
+Do not randomly scatter decorations across the card.
 
-**Stage C — Export and compatibility**
-- Synchronize the React preview and PDF renderer.
-- Verify saved-design compatibility.
-- Test all existing printing layouts.
+The AI should produce designs that look intentionally composed and ready for printing.
 
-Do not stop after creating mockups or a visual demonstration. Implement the actual functionality.
+### PART 5 — FUTURE BULK PERSONALIZATION
 
-## 9. TESTING AND ACCEPTANCE CRITERIA
+Keep the architecture compatible with the future feature where users upload Excel or Word files containing names and personal messages.
 
-Before considering the work complete, verify:
+Support reusable placeholders such as:
 
-1. Existing card designs still open and work.
-2. Existing saved designs still load.
-3. A user can upload a transparent PNG logo.
-4. The logo can be placed anywhere on the card.
-5. The logo remains correctly positioned after saving and reopening.
-6. Christmas decorations can be independently edited.
-7. Christmas cards can be saved and reopened.
-8. Preview and PDF output match.
-9. Existing front, back, and inside-page workflows still work.
-10. Existing print dimensions and 300 DPI output remain intact.
-11. No existing features or user data have been lost.
+{{name}}
+{{message}}
 
-If something cannot be implemented safely, explain why rather than silently removing or replacing existing functionality.
+Do not implement the complete bulk-generation feature in this milestone.
 
-## FINAL INSTRUCTION
+### PART 6 — PDF AND DATA COMPATIBILITY
 
-My priority is a better, more flexible version of the application I already have.
+All generated designs must work with the existing preview and PDF export systems.
 
-I do not want an unnecessary redesign.
+Preserve:
+- Existing saved designs.
+- Existing logo library.
+- Existing card templates.
+- Existing print dimensions.
+- Existing fold configurations.
+- Existing duplex printing.
+- Existing PDF quality.
 
-I want to retain the familiar workflow, gain much better editing freedom, upload and position my own logo wherever I want, and create beautiful customizable Christmas cards.
+Ensure that AI-generated designs are saved and restored correctly.
 
-Make the application more capable without making it unnecessarily complicated.
+### IMPLEMENTATION RULES
+
+Before coding:
+1. Inspect the current implementation.
+2. Identify the existing element data model.
+3. Identify the current rendering and PDF pipelines.
+4. Identify available AI integration options in the existing project.
+5. Propose the smallest safe implementation.
+
+Do not introduce unnecessary backend infrastructure or paid services without explaining why they are needed.
+
+Implement in manageable stages and test each stage.
+
+### ACCEPTANCE CRITERIA
+
+The milestone is complete only when:
+
+1. The expanded decoration library works.
+2. Advanced editing controls work.
+3. AI can generate multiple design proposals.
+4. Generated designs contain independently editable elements.
+5. Users can modify AI-generated designs manually.
+6. AI cannot overwrite existing saved designs without approval.
+7. Generated designs export correctly to PDF.
+8. Existing cards and saved designs continue working.
+
+At the end, report changed files, build results, test results, known limitations and the next recommended milestone.
