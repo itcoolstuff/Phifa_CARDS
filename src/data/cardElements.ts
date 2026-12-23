@@ -33,6 +33,8 @@ export interface CardElement {
   locked: boolean;
   /** Natural width / height ratio for proportional scaling (logos & decorations). */
   aspectRatio?: number;
+  /** Optional group ID shared by grouped elements for synchronized selection and movement. */
+  groupId?: string;
   /** Text properties (kind === 'text'). Supports reusable placeholders like {{name}} and {{message}}. */
   text?: string;
   font?: CardElementFont;
@@ -41,6 +43,14 @@ export interface CardElement {
   color?: string;
   align?: ElementTextAlign;
   fontWeight?: ElementFontWeight;
+  /** Optional letter spacing in 300-DPI logical pixels (-4..28). */
+  letterSpacing?: number;
+  /** Optional italic toggle for text elements. */
+  italic?: boolean;
+  /** Optional uppercase transform for text elements. */
+  textTransform?: 'none' | 'uppercase';
+  /** Optional subtle editorial drop shadow for text readability. */
+  textShadow?: boolean;
   /** Logo properties (kind === 'logo'). References Personal Logo Library assetId (never raw base64 in Firestore). */
   assetId?: string;
   assetName?: string;
@@ -325,6 +335,10 @@ export function sanitizeCardElements(raw: unknown): CardElement[] {
     if (typeof obj.aspectRatio === 'number' && Number.isFinite(obj.aspectRatio)) {
       clean.aspectRatio = clampNumber(obj.aspectRatio, 0.15, 8, 1);
     }
+    if (typeof obj.groupId === 'string') {
+      const cleanedGroup = obj.groupId.replace(/[^a-zA-Z0-9_\-]/g, '').slice(0, 48);
+      if (cleanedGroup) clean.groupId = cleanedGroup;
+    }
 
     if (kind === 'text') {
       clean.text =
@@ -342,6 +356,18 @@ export function sanitizeCardElements(raw: unknown): CardElement[] {
       )
         ? (obj.fontWeight as ElementFontWeight)
         : 500;
+      if (typeof obj.letterSpacing === 'number' && Number.isFinite(obj.letterSpacing)) {
+        clean.letterSpacing = clampNumber(obj.letterSpacing, -4, 28, 0);
+      }
+      if (obj.italic === true) {
+        clean.italic = true;
+      }
+      if (obj.textTransform === 'uppercase') {
+        clean.textTransform = 'uppercase';
+      }
+      if (obj.textShadow === true) {
+        clean.textShadow = true;
+      }
     } else if (kind === 'logo') {
       const assetId =
         typeof obj.assetId === 'string'

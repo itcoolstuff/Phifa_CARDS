@@ -23,11 +23,21 @@ interface CardPanelArtworkProps {
   rotated180?: boolean;
   compact?: boolean;
   interactive?: boolean;
+  showSafeGuides?: boolean;
   selectedElementId?: string | null;
-  onSelectElement?: (id: string | null, panel: PanelKey) => void;
+  selectedElementIds?: string[];
+  onSelectElement?: (
+    id: string | null,
+    panel: PanelKey,
+    additive?: boolean
+  ) => void;
   onUpdateElement?: (
     id: string,
     patch: Partial<CardElement>,
+    recordUndo?: boolean
+  ) => void;
+  onUpdateElements?: (
+    updates: Record<string, Partial<CardElement>>,
     recordUndo?: boolean
   ) => void;
   onCommitElementSnapshot?: () => void;
@@ -63,9 +73,12 @@ export const CardPanelArtwork: React.FC<CardPanelArtworkProps> = ({
   rotated180 = false,
   compact = false,
   interactive = false,
+  showSafeGuides = false,
   selectedElementId = null,
+  selectedElementIds,
   onSelectElement,
   onUpdateElement,
+  onUpdateElements,
   onCommitElementSnapshot,
 }) => {
   const { palette } = proposal;
@@ -79,15 +92,24 @@ export const CardPanelArtwork: React.FC<CardPanelArtworkProps> = ({
   const frameBorderStyle = getFrameBorderStyle(proposal.borderStyle, palette);
 
   const elements = custom.elements ?? [];
+  const hasFrontTextElements =
+    !custom.coverHeadline.trim() &&
+    !custom.coverKicker.trim() &&
+    !custom.coverSubtitle.trim() &&
+    elements.some((el) => el.panel === 'front' && el.kind === 'text');
+
   const elementOverlay = (
     <CanvasElementLayer
       panel={panel}
       elements={elements}
       isWide={isWide}
       interactive={interactive}
+      showSafeGuides={showSafeGuides}
       selectedId={selectedElementId}
+      selectedIds={selectedElementIds}
       onSelectElement={onSelectElement}
       onUpdateElement={onUpdateElement}
+      onUpdateElements={onUpdateElements}
       onCommitElementSnapshot={onCommitElementSnapshot}
     />
   );
@@ -152,56 +174,58 @@ export const CardPanelArtwork: React.FC<CardPanelArtworkProps> = ({
                 />
               </div>
 
-              <div
-                className={`relative z-10 h-full ml-[43%] flex flex-col items-center justify-center text-center ${
-                  compact ? 'px-[4%]' : 'px-[6%]'
-                }`}
-              >
-                <p
-                  className={`font-sans font-semibold uppercase tracking-[0.2em] ${
-                    compact ? 'text-[5.5px] mb-1' : 'text-[9px] sm:text-[10px] mb-2'
+              {!hasFrontTextElements && (
+                <div
+                  className={`relative z-10 h-full ml-[43%] flex flex-col items-center justify-center text-center ${
+                    compact ? 'px-[4%]' : 'px-[6%]'
                   }`}
-                  style={{ color: palette.accent }}
                 >
-                  {custom.coverKicker || 'WISHING YOU A WONDERFUL DAY'}
-                </p>
-
-                <h3
-                  className={`font-script font-normal leading-[1.08] tracking-normal ${
-                    compact
-                      ? 'text-xl sm:text-2xl'
-                      : 'text-3xl sm:text-4xl lg:text-[3rem]'
-                  }`}
-                  style={{ color: palette.ink }}
-                >
-                  {custom.coverHeadline.trim() || 'Happy Birthday'}
-                </h3>
-
-                {custom.bossName.trim() && (
                   <p
-                    className={`font-display italic font-medium mt-0.5 ${
-                      compact ? 'text-[10px]' : 'text-base sm:text-lg'
+                    className={`font-sans font-semibold uppercase tracking-[0.2em] ${
+                      compact ? 'text-[5.5px] mb-1' : 'text-[9px] sm:text-[10px] mb-2'
                     }`}
                     style={{ color: palette.accent }}
                   >
-                    {custom.bossName.trim()}
+                    {custom.coverKicker || 'WISHING YOU A WONDERFUL DAY'}
                   </p>
-                )}
 
-                <div
-                  className={`w-10 h-px ${compact ? 'my-1.5' : 'my-3'}`}
-                  style={{ backgroundColor: palette.accent }}
-                />
+                  <h3
+                    className={`font-script font-normal leading-[1.08] tracking-normal ${
+                      compact
+                        ? 'text-xl sm:text-2xl'
+                        : 'text-3xl sm:text-4xl lg:text-[3rem]'
+                    }`}
+                    style={{ color: palette.ink }}
+                  >
+                    {custom.coverHeadline.trim() || 'Happy Birthday'}
+                  </h3>
 
-                <p
-                  className={`font-serif leading-relaxed max-w-[88%] ${
-                    compact ? 'text-[6.5px]' : 'text-[10.5px] sm:text-[11.5px]'
-                  }`}
-                  style={{ color: palette.mutedInk }}
-                >
-                  {custom.coverSubtitle}
-                </p>
-              </div>
+                  {custom.bossName.trim() && (
+                    <p
+                      className={`font-display italic font-medium mt-0.5 ${
+                        compact ? 'text-[10px]' : 'text-base sm:text-lg'
+                      }`}
+                      style={{ color: palette.accent }}
+                    >
+                      {custom.bossName.trim()}
+                    </p>
+                  )}
+
+                  <div
+                    className={`w-10 h-px ${compact ? 'my-1.5' : 'my-3'}`}
+                    style={{ backgroundColor: palette.accent }}
+                  />
+
+                  <p
+                    className={`font-serif leading-relaxed max-w-[88%] ${
+                      compact ? 'text-[6.5px]' : 'text-[10.5px] sm:text-[11.5px]'
+                    }`}
+                    style={{ color: palette.mutedInk }}
+                  >
+                    {custom.coverSubtitle}
+                  </p>
+                </div>
+              )}
             </div>
             {elementOverlay}
           </div>
@@ -260,46 +284,48 @@ export const CardPanelArtwork: React.FC<CardPanelArtworkProps> = ({
               />
             </div>
 
-            <div
-              className={`relative z-10 flex flex-col items-center text-center h-full ${
-                compact ? 'px-[8%] pt-[7%]' : 'px-[10%] pt-[7%]'
-              }`}
-            >
-              <p
-                className={`font-sans font-semibold uppercase tracking-[0.2em] ${
-                  compact ? 'text-[5.5px] mb-1' : 'text-[9px] sm:text-[10px] mb-1.5'
-                }`}
-                style={{ color: palette.accent }}
-              >
-                {custom.coverKicker || 'CHEERS TO YOU'}
-              </p>
-
-              <h3
-                className={`font-script font-normal leading-[1.05] tracking-normal ${
-                  compact
-                    ? 'text-xl sm:text-2xl'
-                    : 'text-3xl sm:text-4xl lg:text-[3rem]'
-                }`}
-                style={{ color: palette.ink }}
-              >
-                {custom.coverHeadline.trim() || 'Happy Birthday'}
-                {custom.bossName.trim() ? `, ${custom.bossName.trim()}` : ''}
-              </h3>
-
+            {!hasFrontTextElements && (
               <div
-                className={`w-10 h-px ${compact ? 'my-1.5' : 'my-2.5'}`}
-                style={{ backgroundColor: palette.accent }}
-              />
-
-              <p
-                className={`font-serif leading-relaxed max-w-[66%] ${
-                  compact ? 'text-[6.5px]' : 'text-[10.5px] sm:text-[11px]'
+                className={`relative z-10 flex flex-col items-center text-center h-full ${
+                  compact ? 'px-[8%] pt-[7%]' : 'px-[10%] pt-[7%]'
                 }`}
-                style={{ color: palette.mutedInk }}
               >
-                {custom.coverSubtitle}
-              </p>
-            </div>
+                <p
+                  className={`font-sans font-semibold uppercase tracking-[0.2em] ${
+                    compact ? 'text-[5.5px] mb-1' : 'text-[9px] sm:text-[10px] mb-1.5'
+                  }`}
+                  style={{ color: palette.accent }}
+                >
+                  {custom.coverKicker || 'CHEERS TO YOU'}
+                </p>
+
+                <h3
+                  className={`font-script font-normal leading-[1.05] tracking-normal ${
+                    compact
+                      ? 'text-xl sm:text-2xl'
+                      : 'text-3xl sm:text-4xl lg:text-[3rem]'
+                  }`}
+                  style={{ color: palette.ink }}
+                >
+                  {custom.coverHeadline.trim() || 'Happy Birthday'}
+                  {custom.bossName.trim() ? `, ${custom.bossName.trim()}` : ''}
+                </h3>
+
+                <div
+                  className={`w-10 h-px ${compact ? 'my-1.5' : 'my-2.5'}`}
+                  style={{ backgroundColor: palette.accent }}
+                />
+
+                <p
+                  className={`font-serif leading-relaxed max-w-[66%] ${
+                    compact ? 'text-[6.5px]' : 'text-[10.5px] sm:text-[11px]'
+                  }`}
+                  style={{ color: palette.mutedInk }}
+                >
+                  {custom.coverSubtitle}
+                </p>
+              </div>
+            )}
           </div>
           {elementOverlay}
         </div>
@@ -358,56 +384,58 @@ export const CardPanelArtwork: React.FC<CardPanelArtworkProps> = ({
             }}
           />
 
-          <div
-            className={`relative z-10 flex flex-col items-center text-center h-full ${
-              compact ? 'px-[8%] pt-[11%]' : 'px-[10%] pt-[11%]'
-            }`}
-          >
-            <p
-              className={`font-sans font-semibold uppercase tracking-[0.2em] ${
-                compact ? 'text-[6px] mb-1.5' : 'text-[9px] sm:text-[10px] mb-2'
+          {!hasFrontTextElements && (
+            <div
+              className={`relative z-10 flex flex-col items-center text-center h-full ${
+                compact ? 'px-[8%] pt-[11%]' : 'px-[10%] pt-[11%]'
               }`}
-              style={{ color: palette.accent }}
             >
-              {custom.coverKicker || 'WISHING YOU A WONDERFUL DAY'}
-            </p>
-
-            <h3
-              className={`font-script font-normal leading-[1.08] tracking-normal ${
-                compact
-                  ? 'text-2xl sm:text-3xl'
-                  : 'text-4xl sm:text-[2.8rem] lg:text-[3.2rem]'
-              }`}
-              style={{ color: palette.ink }}
-            >
-              {custom.coverHeadline.trim() || 'Happy Birthday'}
-            </h3>
-
-            {custom.bossName.trim() && (
               <p
-                className={`font-display italic font-medium mt-1 ${
-                  compact ? 'text-xs' : 'text-lg sm:text-xl'
+                className={`font-sans font-semibold uppercase tracking-[0.2em] ${
+                  compact ? 'text-[6px] mb-1.5' : 'text-[9px] sm:text-[10px] mb-2'
                 }`}
                 style={{ color: palette.accent }}
               >
-                {custom.bossName.trim()}
+                {custom.coverKicker || 'WISHING YOU A WONDERFUL DAY'}
               </p>
-            )}
 
-            <div
-              className={`w-10 h-px ${compact ? 'my-2' : 'my-3'}`}
-              style={{ backgroundColor: palette.accent }}
-            />
+              <h3
+                className={`font-script font-normal leading-[1.08] tracking-normal ${
+                  compact
+                    ? 'text-2xl sm:text-3xl'
+                    : 'text-4xl sm:text-[2.8rem] lg:text-[3.2rem]'
+                }`}
+                style={{ color: palette.ink }}
+              >
+                {custom.coverHeadline.trim() || 'Happy Birthday'}
+              </h3>
 
-            <p
-              className={`font-serif leading-relaxed max-w-[84%] ${
-                compact ? 'text-[7.5px]' : 'text-[10.5px] sm:text-[11.5px]'
-              }`}
-              style={{ color: palette.mutedInk }}
-            >
-              {custom.coverSubtitle}
-            </p>
-          </div>
+              {custom.bossName.trim() && (
+                <p
+                  className={`font-display italic font-medium mt-1 ${
+                    compact ? 'text-xs' : 'text-lg sm:text-xl'
+                  }`}
+                  style={{ color: palette.accent }}
+                >
+                  {custom.bossName.trim()}
+                </p>
+              )}
+
+              <div
+                className={`w-10 h-px ${compact ? 'my-2' : 'my-3'}`}
+                style={{ backgroundColor: palette.accent }}
+              />
+
+              <p
+                className={`font-serif leading-relaxed max-w-[84%] ${
+                  compact ? 'text-[7.5px]' : 'text-[10.5px] sm:text-[11.5px]'
+                }`}
+                style={{ color: palette.mutedInk }}
+              >
+                {custom.coverSubtitle}
+              </p>
+            </div>
+          )}
         </div>
         {elementOverlay}
       </div>

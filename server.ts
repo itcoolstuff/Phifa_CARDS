@@ -296,6 +296,70 @@ ${remixContext}`;
     }
   });
 
+  app.post('/api/designs/compose', async (req, res) => {
+    try {
+      const ai = createGeminiClient();
+      if (!ai) {
+        res.json({ ok: false, fallback: true, suggestions: [] });
+        return;
+      }
+
+      const body = (req.body ?? {}) as Record<string, unknown>;
+      const prompt = typeof body.prompt === 'string' ? body.prompt.trim().slice(0, 400) : '';
+      const occasion = typeof body.occasion === 'string' ? body.occasion.slice(0, 32) : 'christmas';
+      const style = typeof body.style === 'string' ? body.style.slice(0, 32) : 'elegant-gold';
+
+      const interaction = await ai.interactions.create({
+        model: 'gemini-helium',
+        store: false,
+        system_instruction:
+          'You are a refined greeting card copywriter. Return a JSON object with a "suggestions" array of 4 concise greeting card variations. Each item must have: title (max 45 chars), rationale (max 140 chars), headline (max 40 chars), subtitle (max 95 chars). Never return HTML or code.',
+        input: `Write 4 distinct ${occasion} card copy variations in a ${style} style inspired by: "${prompt}".`,
+        response_format: {
+          type: 'text',
+          mime_type: 'application/json',
+          schema: {
+            type: 'object',
+            properties: {
+              suggestions: {
+                type: 'array',
+                items: {
+                  type: 'object',
+                  properties: {
+                    title: { type: 'string' },
+                    rationale: { type: 'string' },
+                    headline: { type: 'string' },
+                    subtitle: { type: 'string' },
+                  },
+                  required: ['title', 'rationale', 'headline', 'subtitle'],
+                },
+              },
+            },
+            required: ['suggestions'],
+          },
+        },
+      });
+
+      const outText = (interaction.output_text ?? '')
+        .trim()
+        .replace(/^```(?:json)?\s*/i, '')
+        .replace(/\s*```$/i, '');
+
+      const parsed = outText ? (JSON.parse(outText) as { suggestions?: unknown[] }) : {};
+      res.json({
+        ok: true,
+        fallback: false,
+        suggestions: Array.isArray(parsed.suggestions) ? parsed.suggestions.slice(0, 4) : [],
+      });
+    } catch (error) {
+      console.error(
+        '[api/designs/compose]',
+        error instanceof Error ? error.message : 'Compose failed'
+      );
+      res.json({ ok: false, fallback: true, suggestions: [] });
+    }
+  });
+
   if (process.env.NODE_ENV !== 'production') {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({

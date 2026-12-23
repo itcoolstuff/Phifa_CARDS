@@ -10,14 +10,24 @@ interface CardStudioPreviewProps {
   focusSection?: 'cover' | 'back' | 'inside';
   focusRequestKey?: number;
   selectedElementId?: string | null;
+  selectedElementIds?: string[];
+  showSafeGuides?: boolean;
   canUndo?: boolean;
   canRedo?: boolean;
   onUndo?: () => void;
   onRedo?: () => void;
-  onSelectElement?: (id: string | null, panel: PanelKey) => void;
+  onSelectElement?: (
+    id: string | null,
+    panel: PanelKey,
+    additive?: boolean
+  ) => void;
   onUpdateElement?: (
     id: string,
     patch: Partial<CardElement>,
+    recordUndo?: boolean
+  ) => void;
+  onUpdateElements?: (
+    updates: Record<string, Partial<CardElement>>,
     recordUndo?: boolean
   ) => void;
   onCommitElementSnapshot?: () => void;
@@ -32,12 +42,15 @@ export const CardStudioPreview: React.FC<CardStudioPreviewProps> = ({
   focusSection,
   focusRequestKey = 0,
   selectedElementId = null,
+  selectedElementIds,
+  showSafeGuides = false,
   canUndo = false,
   canRedo = false,
   onUndo,
   onRedo,
   onSelectElement,
   onUpdateElement,
+  onUpdateElements,
   onCommitElementSnapshot,
 }) => {
   const [previewMode, setPreviewMode] = useState<PreviewMode>('print-sheet');
@@ -374,9 +387,12 @@ export const CardStudioPreview: React.FC<CardStudioPreviewProps> = ({
                 custom={custom}
                 panel="back"
                 interactive={Boolean(onUpdateElement)}
+                showSafeGuides={showSafeGuides}
                 selectedElementId={selectedElementId}
+                selectedElementIds={selectedElementIds}
                 onSelectElement={onSelectElement}
                 onUpdateElement={onUpdateElement}
+                onUpdateElements={onUpdateElements}
                 onCommitElementSnapshot={onCommitElementSnapshot}
               />
             </div>
@@ -403,9 +419,12 @@ export const CardStudioPreview: React.FC<CardStudioPreviewProps> = ({
                 custom={custom}
                 panel="front"
                 interactive={Boolean(onUpdateElement)}
+                showSafeGuides={showSafeGuides}
                 selectedElementId={selectedElementId}
+                selectedElementIds={selectedElementIds}
                 onSelectElement={onSelectElement}
                 onUpdateElement={onUpdateElement}
+                onUpdateElements={onUpdateElements}
                 onCommitElementSnapshot={onCommitElementSnapshot}
               />
             </div>
@@ -432,9 +451,12 @@ export const CardStudioPreview: React.FC<CardStudioPreviewProps> = ({
                     panel="insideTopOrLeft"
                     compact
                     interactive={Boolean(onUpdateElement)}
+                    showSafeGuides={showSafeGuides}
                     selectedElementId={selectedElementId}
+                    selectedElementIds={selectedElementIds}
                     onSelectElement={onSelectElement}
                     onUpdateElement={onUpdateElement}
+                    onUpdateElements={onUpdateElements}
                     onCommitElementSnapshot={onCommitElementSnapshot}
                   />
                 ) : (
@@ -450,9 +472,12 @@ export const CardStudioPreview: React.FC<CardStudioPreviewProps> = ({
                     panel="insideMain"
                     compact
                     interactive={Boolean(onUpdateElement)}
+                    showSafeGuides={showSafeGuides}
                     selectedElementId={selectedElementId}
+                    selectedElementIds={selectedElementIds}
                     onSelectElement={onSelectElement}
                     onUpdateElement={onUpdateElement}
+                    onUpdateElements={onUpdateElements}
                     onCommitElementSnapshot={onCommitElementSnapshot}
                   />
                 ) : (
@@ -487,9 +512,12 @@ export const CardStudioPreview: React.FC<CardStudioPreviewProps> = ({
                     custom={custom}
                     panel="insideTopOrLeft"
                     interactive={Boolean(onUpdateElement)}
+                    showSafeGuides={showSafeGuides}
                     selectedElementId={selectedElementId}
+                    selectedElementIds={selectedElementIds}
                     onSelectElement={onSelectElement}
                     onUpdateElement={onUpdateElement}
+                    onUpdateElements={onUpdateElements}
                     onCommitElementSnapshot={onCommitElementSnapshot}
                   />
                 ) : (
@@ -504,9 +532,12 @@ export const CardStudioPreview: React.FC<CardStudioPreviewProps> = ({
                     custom={custom}
                     panel="insideMain"
                     interactive={Boolean(onUpdateElement)}
+                    showSafeGuides={showSafeGuides}
                     selectedElementId={selectedElementId}
+                    selectedElementIds={selectedElementIds}
                     onSelectElement={onSelectElement}
                     onUpdateElement={onUpdateElement}
+                    onUpdateElements={onUpdateElements}
                     onCommitElementSnapshot={onCommitElementSnapshot}
                   />
                 ) : (

@@ -10,7 +10,7 @@ import {
   type CardElement,
   type PanelKey,
 } from '../data/cardElements';
-import { renderDecorationDataUrl } from '../data/christmasDecorations';
+import { renderLibraryDecorationDataUrl as renderDecorationDataUrl } from '../data/decorationsLibrary';
 import { resolveAssetById } from '../services/assetStore';
 import {
   computeInsideSpreadPlan,
@@ -50,20 +50,29 @@ function loadRawDataImage(dataUrl: string): Promise<HTMLImageElement | null> {
   });
 }
 
+export interface PdfExportResult {
+  missingLogos: string[];
+}
+
 type ElementImageMap = Map<string, HTMLImageElement>;
 
 async function preloadElementImages(
   elements: CardElement[]
-): Promise<ElementImageMap> {
-  const map: ElementImageMap = new Map();
+): Promise<{ images: ElementImageMap; missingLogos: string[] }> {
+  const images: ElementImageMap = new Map();
+  const missingLogos: string[] = [];
   await Promise.all(
     elements.map(async (el) => {
       if (el.kind === 'logo' && el.assetId) {
         const asset = await resolveAssetById(el.assetId);
         if (asset?.dataUrl) {
           const img = await loadRawDataImage(asset.dataUrl);
-          if (img) map.set(el.id, img);
+          if (img) {
+            images.set(el.id, img);
+            return;
+          }
         }
+        missingLogos.push(el.assetName || el.assetId);
       } else if (el.kind === 'decoration' && el.decorationId) {
         const dataUrl = renderDecorationDataUrl(
           el.decorationId,
@@ -72,12 +81,35 @@ async function preloadElementImages(
         );
         if (dataUrl) {
           const img = await loadRawDataImage(dataUrl);
-          if (img) map.set(el.id, img);
+          if (img) images.set(el.id, img);
         }
       }
     })
   );
-  return map;
+  return { images, missingLogos };
+}
+
+function splitLongToken(
+  ctx: CanvasRenderingContext2D,
+  token: string,
+  maxWidth: number
+): string[] {
+  if (ctx.measureText(token).width <= maxWidth || token.length <= 1) {
+    return [token];
+  }
+  const chunks: string[] = [];
+  let part = '';
+  for (const ch of Array.from(token)) {
+    const next = part + ch;
+    if (ctx.measureText(next).width <= maxWidth || !part) {
+      part = next;
+    } else {
+      chunks.push(part);
+      part = ch;
+    }
+  }
+  if (part) chunks.push(part);
+  return chunks;
 }
 
 function wrapElementTextLines(
@@ -96,11 +128,15 @@ function wrapElementTextLines(
     let current = '';
     for (const word of words) {
       const candidate = current ? `${current} ${word}` : word;
-      if (ctx.measureText(candidate).width <= maxWidth || !current) {
+      if (ctx.measureText(candidate).width <= maxWidth) {
         current = candidate;
       } else {
-        lines.push(current);
-        current = word;
+        if (current) lines.push(current);
+        const pieces = splitLongToken(ctx, word, maxWidth);
+        for (let i = 0; i < pieces.length - 1; i++) {
+          lines.push(pieces[i]);
+        }
+        current = pieces[pieces.length - 1] ?? '';
       }
     }
     if (current) lines.push(current);
@@ -136,13 +172,27 @@ function drawPanelElements(
       const fontSpec = getElementFontSpec(el.font);
       const fontSizePx = el.fontSize ?? 78;
       const weight = el.fontWeight ?? fontSpec.defaultWeight;
-      ctx.font = `${weight} ${fontSizePx}px ${fontSpec.canvasFamily}`;
+      const fontStylePrefix = el.italic ? 'italic ' : '';
+      ctx.font = `${fontStylePrefix}${weight} ${fontSizePx}px ${fontSpec.canvasFamily}`;
       ctx.fillStyle = el.color ?? '#1C1917';
       ctx.textBaseline = 'top';
       const align = el.align ?? 'center';
       ctx.textAlign = align;
+      const rawContent = el.text || 'Your Text';
+      const displayText =
+        el.textTransform === 'uppercase'
+          ? rawContent.toUpperCase()
+          : rawContent;
+      const letterSpacing = el.letterSpacing ?? 0;
 
-      const lines = wrapElementTextLines(ctx, el.text || 'Your Text', drawW);
+      if (el.textShadow) {
+        ctx.shadowColor = 'rgba(28, 25, 23, 0.22)';
+        ctx.shadowBlur = Math.max(4, Math.round(fontSizePx * 0.14));
+        ctx.shadowOffsetX = 0;
+        ctx.shadowOffsetY = Math.max(2, Math.round(fontSizePx * 0.04));
+      }
+
+      const lines = wrapElementTextLines(ctx, displayText, drawW);
       const lineH = fontSizePx * 1.24;
       const totalH = lines.length * lineH;
       let y = -totalH / 2;
@@ -150,7 +200,27 @@ function drawPanelElements(
         align === 'left' ? -drawW / 2 : align === 'right' ? drawW / 2 : 0;
 
       for (const line of lines) {
-        ctx.fillText(line, anchorX, y);
+        if (Math.abs(letterSpacing) > 0.1) {
+          const chars = Array.from(line);
+          const widths = chars.map((c) => ctx.measureText(c).width);
+          const lineW =
+            widths.reduce((acc, cw) => acc + cw, 0) +
+            Math.max(0, chars.length - 1) * letterSpacing;
+          let cursorX =
+            align === 'left'
+              ? anchorX
+              : align === 'right'
+                ? anchorX - lineW
+                : anchorX - lineW / 2;
+          ctx.textAlign = 'left';
+          for (let i = 0; i < chars.length; i++) {
+            ctx.fillText(chars[i], cursorX, y);
+            cursorX += widths[i] + letterSpacing;
+          }
+          ctx.textAlign = align;
+        } else {
+          ctx.fillText(line, anchorX, y);
+        }
         y += lineH;
       }
     } else {
@@ -160,12 +230,20 @@ function drawPanelElements(
           img.naturalWidth > 0 && img.naturalHeight > 0
             ? img.naturalWidth / img.naturalHeight
             : 1;
-        const ratio = Math.max(
+        const boxRatio = Math.max(
           0.15,
           Math.min(8, el.aspectRatio ?? naturalRatio)
         );
-        const drawH = drawW / ratio;
-        ctx.drawImage(img, -drawW / 2, -drawH / 2, drawW, drawH);
+        const boxH = drawW / boxRatio;
+        // Match CSS object-fit: contain so images are never stretched
+        let renderW = drawW;
+        let renderH = boxH;
+        if (naturalRatio > boxRatio) {
+          renderH = drawW / naturalRatio;
+        } else if (naturalRatio < boxRatio) {
+          renderW = boxH * naturalRatio;
+        }
+        ctx.drawImage(img, -renderW / 2, -renderH / 2, renderW, renderH);
       }
     }
 
@@ -312,6 +390,11 @@ function renderFrontPanelCanvas(
   const ctx = canvas.getContext('2d')!;
 
   const isWide = widthIn > heightIn;
+  const hasFrontTextElements =
+    !custom.coverHeadline.trim() &&
+    !custom.coverKicker.trim() &&
+    !custom.coverSubtitle.trim() &&
+    (custom.elements ?? []).some((el) => el.panel === 'front' && el.kind === 'text');
   const m = Math.round(SAFE_MARGIN_IN * DPI);
   const innerX = m;
   const innerY = m;
@@ -383,6 +466,7 @@ function renderFrontPanelCanvas(
       ctx.fillStyle = bGrad;
       ctx.fillRect(innerX, innerY + innerH * 0.92, artW, innerH * 0.08);
 
+      if (!hasFrontTextElements) {
       const textCenterX = innerX + innerW * 0.715;
       const textMaxW = innerW * 0.46;
       ctx.textBaseline = 'top';
@@ -451,6 +535,7 @@ function renderFrontPanelCanvas(
         ctx.fillText(line, textCenterX, y);
         y += subSize * 1.42;
       }
+      }
     } else {
       const artX = innerX + innerW * 0.06;
       const artW = innerW * 0.88;
@@ -499,6 +584,7 @@ function renderFrontPanelCanvas(
       ctx.fillStyle = bGrad;
       ctx.fillRect(innerX, innerY + innerH * 0.92, innerW, innerH * 0.08);
 
+      if (!hasFrontTextElements) {
       ctx.textBaseline = 'top';
       ctx.fillStyle = proposal.palette.accent;
       ctx.font = '600 28px "Plus Jakarta Sans", sans-serif';
@@ -537,6 +623,7 @@ function renderFrontPanelCanvas(
       for (const line of sLines) {
         ctx.fillText(line, w / 2, y);
         y += 48;
+      }
       }
     }
   } else {
@@ -588,6 +675,7 @@ function renderFrontPanelCanvas(
     ctx.fillStyle = bGrad;
     ctx.fillRect(innerX, innerY + innerH * 0.92, innerW, innerH * 0.08);
 
+    if (!hasFrontTextElements) {
     ctx.textBaseline = 'top';
     ctx.fillStyle = proposal.palette.accent;
     ctx.font = '600 28px "Plus Jakarta Sans", sans-serif';
@@ -636,6 +724,7 @@ function renderFrontPanelCanvas(
     for (const line of subLines) {
       ctx.fillText(line, w / 2, cursorY);
       cursorY += subSize * 1.45;
+    }
     }
   }
 
@@ -919,23 +1008,32 @@ function renderInsidePlanCanvas(
 export async function generateProposalPdf(
   proposal: CardProposal,
   custom: CardCustomization
-): Promise<void> {
+): Promise<PdfExportResult> {
   if (document.fonts) {
-    await Promise.all([
-      document.fonts.ready,
+    const fontLoads: Promise<FontFace[]>[] = [
       document.fonts.load('400 48px "Great Vibes"'),
       document.fonts.load('500 48px "Caveat"'),
       document.fonts.load('500 48px "Dancing Script"'),
       document.fonts.load('600 48px "Playfair Display"'),
       document.fonts.load('400 36px "Lora"'),
       document.fonts.load('600 36px "Plus Jakarta Sans"'),
-    ]);
+    ];
+    for (const el of custom.elements ?? []) {
+      if (el.kind === 'text') {
+        const spec = getElementFontSpec(el.font);
+        const weight = el.fontWeight ?? spec.defaultWeight;
+        const prefix = el.italic ? 'italic ' : '';
+        fontLoads.push(document.fonts.load(`${prefix}${weight} 48px ${spec.canvasFamily}`));
+      }
+    }
+    await Promise.all([document.fonts.ready, ...fontLoads]);
   }
 
-  const [coverImg, elementImages] = await Promise.all([
+  const [coverImg, preloaded] = await Promise.all([
     loadImage(proposal.coverImage),
     preloadElementImages(custom.elements ?? []),
   ]);
+  const { images: elementImages, missingLogos } = preloaded;
 
   // Flipping around a horizontal edge (Short Edge on 8.5x11 Portrait, Long Edge on 11x8.5 Landscape)
   // inverts the paper top-over-bottom and requires Page 2 to be rotated 180° in the PDF.
@@ -1179,4 +1277,6 @@ export async function generateProposalPdf(
 
     doc.save(`${filePrefix}-${proposal.indexLabel}-${proposal.id}-11x8.5.pdf`);
   }
+
+  return { missingLogos };
 }
